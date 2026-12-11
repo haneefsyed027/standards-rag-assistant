@@ -2,7 +2,7 @@
 
 A retrieval-augmented generation (RAG) assistant that answers questions about long technical standards, starting with the public **IRIG 106** telemetry standard, and cites the exact section for every answer.
 
-> Status: work in progress (week 1 of 6).
+> Status: work in progress (week 1 of 6). See the [requirements](docs/requirements.md), [design](docs/design.md) and [changelog](CHANGELOG.md).
 
 ## Why this project
 Long, dense standards full of tables are a hard case for RAG. This project focuses on **measured answer quality**: every change to chunking or retrieval is scored against a hand-written evaluation set.
@@ -36,4 +36,19 @@ uv run pytest
 ```
 
 ## Data
-Uses only publicly available standards documents. Source PDFs are not committed to this repository.
+Uses only the public IRIG 106-24R1 telemetry standard (Range Commanders Council, Distribution A: approved for public release). Source PDFs are not committed to this repository.
+
+Download these chapters from the [RCC 106-24R1 page](https://www.trmc.osd.mil/wiki/x/V6H9Ew) into `data/raw/`:
+
+| Chapter | Save as |
+| --- | --- |
+| 4 Pulse Code Modulation Standards | `chapter04_pcm.pdf` |
+| 9 Telemetry Attributes Transfer Standard | `chapter09_tmats.pdf` |
+| 10 Digital On-board Recorder Standard | `chapter10_recorder.pdf` |
+| 11 Recorder Data Packet Format Standard | `chapter11_packet_format.pdf` |
+
+## Documentation
+- [Requirements](docs/requirements.md)
+- [Design](docs/design.md), with [architecture](docs/images/architecture.png) and [UI layout](docs/images/ui-layout.png) diagrams
+- [Decision records](docs/decisions/)
+- [Changelog](CHANGELOG.md)
