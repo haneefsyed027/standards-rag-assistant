@@ -1,0 +1,224 @@
+# RAG assistant design doc
+
+Version 1.0 · 10 Dec 2026 · Author: Syed Haneef Madhar
+
+## Goal and scope
+
+This document explains how the Standards RAG Assistant will meet the approved [requirements](requirements.md). Every design choice below names the requirement IDs (FR, UI, NFR) it serves. Version 1 ships by 20 January 2027.
+
+**In scope for version 1**
+
+- Ingestion, indexing and hybrid retrieval over IRIG 106-24R1 (FR-1 to FR-3)
+- Cited answers, "Not found" handling, multi-chapter answers and the chapter filter (FR-4 to FR-7, FR-10, FR-15)
+- A polished web interface (FR-11, UI-1 to UI-9)
+- Health check, one-command evaluation and switchable models (FR-8, FR-9, FR-12)
+- Docker, CI and a README with real scores (NFR-7 to NFR-10)
+
+**Out of scope**
+
+- Any proprietary or employer code, data, documents or customer information
+- User accounts, fine-tuning a model, follow-up conversation memory (FR-13, later)
+- Decoding real telemetry files (that is the decommutator project)
+
+## Data
+
+The corpus is the latest edition, [IRIG 106-24R1](https://www.trmc.osd.mil/wiki/x/V6H9Ew), published by the Range Commanders Council. It is marked "Distribution A: approved for public release", which makes it safe to use in a public repo.
+
+| Chapter | Title | Why it is in the corpus |
+| --- | --- | --- |
+| 4 | Pulse Code Modulation Standards | Frame structure, sync patterns, word formats |
+| 9 | Telemetry Attributes Transfer Standard (TMATS) | Setup attributes engineers look up often |
+| 10 | Digital On-board Recorder Standard | Recorder and file-level rules |
+| 11 | Recorder Data Packet Format Standard | Packet headers and data types; in recent editions the packet details live here, not in Chapter 10 |
+
+**Start small:** Chapters 4 and 10 in week 1, then add 9 and 11 once the pipeline works. More pages make chunking and retrieval problems show up earlier, which is useful, but only after the basics run.
+
+**Rules**
+
+- PDFs go in `data/raw/`, which is git-ignored. The README links to the official download instead of committing the files.
+- No proprietary or employer data: no internal documents, test logs, configs or customer names, even as examples.
+- Test questions are written from the public text only.
+
+## Architecture
+
+The system has two paths. Indexing runs once each time the PDFs change. Answering runs for every question and may only use text it retrieved from the index.
+
+![RAG assistant architecture: indexing, answering, evaluation](images/architecture.png)
+
+**Indexing.** PyMuPDF reads each page and keeps the page number and font sizes. Section headings (like "4.3.2 Frame Structure") are found from font size plus the numbering pattern. Text is split into chunks of about 500 to 800 tokens with a small overlap, and each chunk is tagged with chapter, section number, title and page. Chunks are embedded into Chroma, and a BM25 keyword index is built beside it.
+
+**Answering.** A question arrives from the web UI or `POST /ask`. If it names a chapter ("in Chapter 4") or the UI filter is set, search is limited to that chapter (FR-10). The question is searched in both indexes and the two result lists are merged (hybrid retrieval). The top chunks are grouped by chapter and ordered as described in Answer design (FR-15). The prompt tells the model to answer only from those chunks, cite each claim as \[Ch 4, 4.3.2, p. 12\], and reply "Not found in IRIG 106" when they don't contain the answer (FR-5, FR-6). The answer streams back to the UI word by word (UI-2).
+
+**Startup.** On start, the app checks for an index. If the PDFs are present but no index exists, it builds one; if the PDFs are missing, it shows a plain message with the download link, and `/health` reports not ready (FR-3, FR-8, NFR-10).
+
+**Evaluation.** The harness sends every test question through the same path and scores retrieval and answers, so each change can be compared with the last run.
+
+## Answer design
+
+Answers are built from a fixed response structure, so the UI, the API and the evaluation all read the same fields (FR-5, FR-6, FR-7, FR-15).
+
+**Retrieval and merging.** Vector search and BM25 each return their top 20 chunks. The two lists are merged with Reciprocal Rank Fusion, a standard method that scores a chunk higher when it ranks well in both lists. The top 8 chunks go forward.
+
+**Chapter ordering (FR-15).**
+
+1. Group the 8 chunks by chapter. Each chapter's score is its best chunk's score.
+2. One chapter only: answer normally, with no chapter headings.
+3. Several chapters: sort by score. If a chapter's score is within a margin *m* of the next one, the assistant can't tell which is more relevant, so those chapters go in chapter-number order instead.
+4. The margin *m* starts at 0.10 and is tuned with the multi-chapter questions in the eval set.
+
+**"Not found" (FR-6).** Two checks, either one triggers it: the best chunk scores below a threshold *t* (tuned on the unanswerable questions), or the model itself replies that the chunks don't contain the answer.
+
+**Response structure** returned by `/ask` and streamed to the UI:
+
+```json
+{
+  "status": "answered",
+  "parts": [
+    {
+      "chapter": 4,
+      "chapter_title": "Pulse Code Modulation Standards",
+      "text": "...answer text...",
+      "citations": [
+        {"chapter": 4, "section": "4.3.2", "title": "Frame Structure", "page": 12, "chunk_id": "c4-0132"}
+      ]
+    }
+  ],
+  "passages": [
+    {"chunk_id": "c4-0132", "text": "...source text...", "page": 12}
+  ]
+}
+```
+
+`status` is `answered` or `not_found`. The UI turns each citation into a chip and opens the matching passage by `chunk_id` (UI-3).
+
+## User interface design
+
+The interface is a single page: the conversation on the left, and a source panel on the right that opens when a citation chip is clicked. This is how it meets FR-11 and UI-1 to UI-9.
+
+![Web interface layout: chat, citation chips, source panel](images/ui-layout.png)
+
+| Area | What it does | Requirements |
+| --- | --- | --- |
+| Header | App name, chapter filter ("All chapters" by default), light and dark toggle | UI-5, UI-9, FR-10 |
+| Conversation | Questions and answers for this session; answer streams in; one heading per chapter | UI-1, UI-2, UI-4, FR-15 |
+| Citation chips | "Ch 4 · 4.3.2 · p. 12"; click opens the passage | UI-3, FR-5 |
+| Source panel | Passage text with the cited part highlighted; full screen on a phone | UI-3, UI-9, FR-7 |
+| Under each answer | Copy answer, copy citation, Helpful? Yes or No | UI-7, UI-8 |
+| Empty and error states | 3 example questions on first open; plain-language messages | UI-6, NFR-10 |
+| Question box | Enter to send; usable by keyboard alone | UI-1, UI-9 |
+
+**Streaming.** The backend sends the answer with Server-Sent Events: a "searching the standard" event first, then text as it is generated, then the citations and passages at the end.
+
+## Tech stack
+
+Each choice favours widely used, well-supported tools, while keeping the cost close to zero. The LLM and embedding model sit behind one small interface, so either can be swapped without touching the rest.
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Language and env | Python 3.12+, uv | Already set up; fast, reproducible installs |
+| PDF parsing | PyMuPDF | Keeps page numbers and font sizes, which we need for section headings |
+| Chunking and retrieval | LangChain (splitters, retrievers) | Widely used; used lightly, not for everything |
+| Embeddings | bge-small, run locally | Free; switching model means re-running ingestion (FR-12) |
+| Vector store | Chroma (local) | No server to run; enough for a few thousand chunks |
+| Keyword search | BM25 (rank-bm25) | Standards are full of exact terms like "Minor Frame" that vectors miss |
+| LLM, development | Gemini API free tier | Free; prompts may be used by Google, acceptable for public data (NFR-6) |
+| LLM, evaluation and demo | Chosen in week 4 by comparing 2 options on the eval set | Picked on scores and cost, within the monthly cap |
+| Evaluation | RAGAS + our own retrieval metrics | Standard RAG evaluation library; retrieval metrics need no LLM |
+| API | FastAPI with Server-Sent Events | Already stubbed; SSE gives streaming (UI-2) |
+| Web interface | React + TypeScript (Vite), Tailwind CSS, shadcn/ui components | Needed for the side panel, streaming and dark mode (UI-1 to UI-9); Streamlit can't reach that polish |
+| Quality | pytest, ruff, GitHub Actions, secret scan | Tests and checks on every push (NFR-7, NFR-9) |
+| Packaging | Docker Compose (API + web) | One-command run for reviewers (NFR-8) |
+
+## Evaluation plan
+
+Every change to chunking, retrieval or prompts is judged by one command, `uv run python -m rag.eval`, which scores the system on a fixed question set and saves the result. The before-and-after table shows exactly what each change bought.
+
+**Question set** (`eval/questions.csv`): 20 questions in week 2, 50 by week 4. Each row has the question, the expected answer, the expected section(s), and a type. The mix:
+
+- Direct lookups ("What is the maximum minor frame length?")
+- Values from tables
+- Multi-chapter questions, with the expected chapter order (tests FR-15)
+- Questions that name a chapter (tests FR-10)
+- At least 5 questions the standard does not answer (tests FR-6)
+
+**Metrics and targets** (from the requirements):
+
+| Metric | What it checks | Target | Requirement |
+| --- | --- | --- | --- |
+| Hit rate at 5 | The right section is in the top 5 chunks | 85% or more | NFR-1 |
+| MRR | How high the right section ranks | Tracked, no target | NFR-1 |
+| Faithfulness (RAGAS) | Every claim is supported by the retrieved text | 0.85 or more | NFR-2 |
+| Answer relevancy (RAGAS) | The answer addresses the question | Tracked, no target | NFR-2 |
+| Citation accuracy | Cited section matches the expected section | 90% or more | NFR-3 |
+| Refusals | Unanswerable questions get "Not found in IRIG 106" | All of them | NFR-4 |
+| Chapter order | Multi-chapter answers follow the FR-15 rule | Tracked, used to tune margin m | FR-15 |
+| Latency | Time to full answer on a laptop | Under 10 s | NFR-5 |
+
+Results go to `eval/results/<date>-<change>.json`, and the README keeps a table of each run: what changed and what moved.
+
+## Repo structure and working rules
+
+The code lives in [standards-rag-assistant](https://github.com/haneefsyed027/standards-rag-assistant). It is built in VS Code with the Claude extension, and each step is reviewed before it merges.
+
+```
+standards-rag-assistant/
+  CLAUDE.md              rules for Claude in VS Code
+  docs/                  requirements, design (copies of these docs)
+  data/raw/              IRIG 106-24R1 PDFs (git-ignored)
+  data/index/            Chroma + BM25 index (git-ignored)
+  data/feedback.jsonl    thumbs up/down log (git-ignored)
+  src/rag/
+    config.py            settings from .env (provider, model, paths)
+    ingest.py            PDF to pages to sections        FR-1, FR-2
+    chunk.py             sections to chunks + metadata   FR-2
+    index.py             embed, build Chroma + BM25      FR-3
+    retrieve.py          hybrid search, chapter filter   FR-10
+    answer.py            grouping, ordering, not-found   FR-15, FR-6
+    llm/                 base interface + gemini.py, ... FR-12
+    api.py               /health, /ask, /ask/stream      FR-4, FR-8
+    eval.py              runs the question set           FR-9
+  web/                   React + TypeScript app          FR-11, UI-1..9
+  eval/questions.csv
+  eval/results/
+  tests/
+  docker-compose.yml
+  .env.example
+```
+
+**Working rules**
+
+1. One feature per branch and pull request, matching one milestone step.
+2. Ask Claude for a plan first, then the code. Tests come with the code, never later.
+3. Read every line Claude writes until you can explain it.
+4. `uv run pytest` and `uv run ruff check` pass before every commit.
+5. Never commit `data/raw/`, `.env` or API keys. Keys live in `.env` only.
+6. After each milestone, re-run the evaluation and log the result.
+
+## Milestones
+
+The detailed task list (38 tasks, about 72 hours) is tracked separately. Weeks run Thursday to Wednesday.
+
+| Week | Dates | Milestone | Done when |
+| --- | --- | --- | --- |
+| 1 | 10 to 16 Dec | Design approved; ingestion working | Sections with page numbers extracted from Ch 4 and 10 |
+| 2 | 17 to 23 Dec | Index and first retrieval numbers | Hit rate at 5 and MRR on 20 questions |
+| 3 | 24 to 30 Dec | First cited answer end to end | `/ask` returns cited, chapter-grouped answers and "Not found" |
+| 4 | 31 Dec to 6 Jan | Baseline evaluation published | 50 questions; RAGAS and retrieval scores in README; eval LLM chosen; UI chat layout working on sample JSON |
+| 5 | 7 to 13 Jan | Scores improved; UI usable | Before/after results; UI connected to the real API, with streaming and the citation panel |
+| 6 | 14 to 20 Jan | Version 1 shipped | Full UI, Docker, green CI, README, demo video |
+
+## Risks and open questions
+
+| Risk | Effect | Fallback |
+| --- | --- | --- |
+| Tables and figures extract badly | Answers about table values are wrong | Measure with the table questions; try PyMuPDF table extraction; list as a known limit (FR-14 is a Could) |
+| Section headings are hard to detect | Citations point to the wrong section | Font size plus numbering pattern (e.g. 4.3.2); fall back to page-only citations |
+| LLM invents facts | Wrong answers that look right | Strict prompt, two-check "Not found" rule, faithfulness tracked every run |
+| Gemini free-tier limits or changes | Development slows | FR-12 makes switching a one-line change; local Ollama as backup |
+| UI takes longer than planned (React is new) | Week 6 slips | UI-7 and UI-8 are Should and drop first; core RAG and evaluation are never cut |
+| Time slips (10 to 12 hours a week) | Version 1 ships late | Track actual hours weekly; re-plan at the end of each week |
+
+**Open questions**
+
+- [ ] Which LLM for evaluation and the demo (decide in week 4)
+- [ ] Where to host the demo in week 6: a free cloud tier, or local Docker plus the demo video
