@@ -9,6 +9,8 @@ dependencies = [
     "uvicorn",
     "pydantic",
     "pymupdf",
+    "google-genai>=3.9.0",
+    "pydantic-settings>=2.16.4",
 ]
 
 [dependency-groups]

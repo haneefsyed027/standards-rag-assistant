@@ -1,0 +1,29 @@
+from rag.config import Settings
+
+ENV_NAMES = ("LLM_PROVIDER", "LLM_MODEL", "GEMINI_API_KEY")
+
+
+def test_defaults_match_env_example(monkeypatch):
+    for name in ENV_NAMES:
+        monkeypatch.delenv(name, raising=False)
+    settings = Settings(_env_file=None)  # ignore the developer's real .env
+    assert settings.llm_provider == "gemini"
+    assert settings.llm_model == "gemini-3.5-flash-lite"
+    assert settings.gemini_api_key.get_secret_value() == ""
+
+
+def test_reads_environment_variables(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "other")
+    monkeypatch.setenv("LLM_MODEL", "some-model")
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    settings = Settings(_env_file=None)
+    assert settings.llm_provider == "other"
+    assert settings.llm_model == "some-model"
+    assert settings.gemini_api_key.get_secret_value() == "fake-key"
+
+
+def test_key_is_hidden_when_printed(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    settings = Settings(_env_file=None)
+    assert "fake-key" not in repr(settings)
+    assert "fake-key" not in str(settings)
