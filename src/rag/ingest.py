@@ -30,6 +30,19 @@ LABEL_RE = re.compile(r"(?:\d+|[A-Z])-(?:\d+|[ivxlc]+)")
 # Line 3: the release marking.
 MARKING = "DISTRIBUTION A: APPROVED FOR PUBLIC RELEASE"
 
+# SymbolMT glyphs that PyMuPDF returns as private-use code points (U+F000 + Symbol code),
+# mapped to their real characters per the Adobe Symbol encoding. Only characters confirmed in
+# the IRIG 106-24R1 PDFs are listed (ADR 0003); any other private-use character is kept.
+SYMBOL_MAP = str.maketrans(
+    {
+        "\uf061": "\u03b1",  # alpha  α
+        "\uf066": "\u03c6",  # phi    φ
+        "\uf070": "\u03c0",  # pi     π
+        "\uf0bb": "\u2248",  # approxequal ≈
+        "\uf02a": "\u2217",  # asteriskmath ∗
+    }
+)
+
 
 class IngestError(Exception):
     """Raised when the PDFs cannot be read. The message is plain language (NFR-10)."""
@@ -57,17 +70,18 @@ def parse_header(text: str) -> tuple[int, str] | None:
 
 
 def clean_text(text: str) -> str:
-    """Remove the running header (if present) and trailing spaces on each line."""
+    """Remove the running header (if present), map known symbols, trim trailing spaces."""
     lines = text.splitlines()
     if parse_header(text) is not None:
         lines = lines[3:]
-    return "\n".join(line.rstrip() for line in lines).strip("\n")
+    text = "\n".join(line.rstrip() for line in lines).strip("\n")
+    return text.translate(SYMBOL_MAP)
 
 
 def private_use_chars(text: str) -> Counter[str]:
     """Count private-use characters: symbol-font glyphs with no standard meaning.
 
-    They are kept as-is (none is a confirmed bullet), and counted so they can be reviewed.
+    Run on cleaned text, this counts only characters not in SYMBOL_MAP, kept for review.
     """
     return Counter(ch for ch in text if unicodedata.category(ch) == "Co")
 

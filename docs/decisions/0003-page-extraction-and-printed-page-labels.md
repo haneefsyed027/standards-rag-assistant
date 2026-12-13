@@ -15,18 +15,23 @@ A check of the IRIG 106-24R1 PDFs in `data/raw/` on 2026-12-13 found three thing
   line naming the chapter, the page label, and `DISTRIBUTION A: APPROVED FOR PUBLIC RELEASE`.
   The title line differs slightly between chapters (`RCC` or `IRIG`; Chapter 11 has a comma before
   "Chapter"). Left in, these lines would repeat in every chunk and add noise to search.
-- 42 characters in Chapters 4 and 11 are Unicode private-use code points from the SymbolMT font,
-  e.g. U+F066 (φ), U+F070 (π), U+F0BB (≈) and U+F0E6 to U+F0F8 (pieces of large brackets in
-  equations). None of them is a bullet. `106-24R1_cover_toc.pdf` has no chapter header.
+- 42 characters in Chapters 4 and 11 are Unicode private-use code points from the SymbolMT font
+  (PyMuPDF returns U+F000 plus the Symbol font code). By the Adobe Symbol encoding they are
+  U+F061 α, U+F066 φ (as in "Biφ-L", bi-phase level), U+F070 π, U+F0BB ≈ (as in "k ≈ −0.7")
+  and U+F02A ∗, plus U+F0E6 to U+F0F8, which are pieces of large brackets drawn around an
+  equation (Chapter 11, PDF page 48). None of them is a bullet. `106-24R1_cover_toc.pdf` has no chapter header.
 
 ## Decision
 - Each page is stored with its file name, chapter, PDF position (from 1) and printed page label.
   Citations use the printed label: `Ch 4 · 4.3.2 · p. 4-12`, and `"page": "4-12"` in the API.
 - The chapter and label are read from the running header, which is then removed from the text.
   The header must match all three lines, so ordinary body text is never removed by mistake.
-- Private-use characters are kept unchanged. A character would only be replaced if it were
-  confirmed to be a bullet, and none is. The ingest summary reports their count and code points
-  per file so they can be reviewed.
+- The five confirmed SymbolMT characters are mapped to their real Unicode characters
+  (`SYMBOL_MAP` in `ingest.py`): α U+03B1, φ U+03C6, π U+03C0, ≈ U+2248, ∗ U+2217. Mapping
+  happens in `clean_text`, so stored page text contains the real characters.
+- Every other private-use character, including the bracket pieces, is kept unchanged. The ingest
+  summary reports the count and code points of unmapped characters per file for review. After
+  mapping, only Chapter 11's 20 bracket pieces remain.
 - Files with no chapter header (the cover and table of contents) are skipped: they hold no rules,
   and table-of-contents lines would compete with real sections in search.
 - Font sizes are not kept yet; heading detection (FR-2, T06) adds them.
@@ -34,8 +39,12 @@ A check of the IRIG 106-24R1 PDFs in `data/raw/` on 2026-12-13 found three thing
 ## Alternatives considered
 - **Cite the PDF page position:** simple, but it doesn't match the number printed on the page,
   so readers would land on the wrong page in their copy.
-- **Map private-use characters to their likely meaning (φ, π, ≈):** probably right, but not
-  confirmed, and the bracket pieces have no useful text meaning. Revisit after review.
+- **Keep all private-use characters unchanged:** first chosen, then dropped after review,
+  because a question that says "Biφ" or "≈" would not match them in keyword search.
+- **Map the bracket pieces too (e.g. to ⎛ ⎜ ⎝):** these are drawing parts of one equation, not
+  text, and mapping them would not make the equation readable. Left unmapped.
+- **Map every SymbolMT code by the full Symbol encoding:** would also change characters never
+  seen in this corpus and not checked in context. Only confirmed ones are listed.
 - **Remove the header by deleting the first three lines of every page:** this would delete body
   text on any page laid out differently. Matching the pattern is safer.
 
@@ -43,6 +52,8 @@ A check of the IRIG 106-24R1 PDFs in `data/raw/` on 2026-12-13 found three thing
 - Citations match the page numbers engineers see in the standard.
 - If a future edition changes the header wording, pages lose their label (it becomes `None`)
   and keep the header in their text. The ingest summary and tests make this easy to spot.
-- Symbols such as φ and π stay as private-use characters, so a question that uses "φ" will not
-  match them in keyword search. They appear in only 42 places; decide after review.
+- φ, π, α, ≈ and ∗ are now searchable as real characters. A new edition or chapter with other
+  SymbolMT characters shows them in the summary count; add them to `SYMBOL_MAP` after checking
+  them in context.
+- The one bracketed equation in Chapter 11 still reads poorly as text (a limit, see FR-14).
 - No evaluation result yet, because retrieval does not exist yet.

@@ -215,6 +215,25 @@ def test_main_without_pdfs_prints_plain_message_and_fails(tmp_path, monkeypatch,
     assert DOWNLOAD_URL in captured.err
 
 
-def test_clean_text_keeps_private_use_characters():
-    # No private-use character is a confirmed bullet, so none is replaced (kept for review).
-    assert clean_text("x \uf0b7 y \uf066") == "x \uf0b7 y \uf066"
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("\uf061", "\u03b1"),  # α
+        ("\uf066", "\u03c6"),  # φ
+        ("\uf070", "\u03c0"),  # π
+        ("\uf0bb", "\u2248"),  # ≈
+        ("\uf02a", "\u2217"),  # ∗
+    ],
+)
+def test_clean_text_maps_confirmed_symbol_characters(raw, expected):
+    assert clean_text(f"Bi{raw}-L") == f"Bi{expected}-L"
+
+
+def test_clean_text_keeps_unmapped_private_use_characters():
+    # Bracket pieces (U+F0E6) and bullets (U+F0B7) are not mapped; they stay for review.
+    assert clean_text("x \uf0b7 y \uf0e6") == "x \uf0b7 y \uf0e6"
+
+
+def test_mapped_symbols_are_no_longer_counted():
+    cleaned = clean_text("k \uf0bb 0.7, \uf066 and \uf0e6")
+    assert private_use_chars(cleaned) == Counter({"\uf0e6": 1})

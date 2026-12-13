@@ -7,8 +7,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - `uv run python -m rag.ingest` reads the IRIG 106 chapter PDFs in `data/raw/` page by page
-  and prints a summary per file, including a count of unrecognised symbol characters to review
-  (FR-1). Files without a chapter header, such as the cover and table of contents, are skipped.
+  and prints a summary per file (FR-1). Symbol-font characters are turned into real
+  characters (φ, π, α, ≈, ∗), so they can be searched; any others are counted in the summary
+  for review. Files without a chapter header, such as the cover and table of contents, are skipped.
   If the PDFs are missing, it says where to download them. The folder can be changed with
   `RAW_DIR`. See ADR 0003.
 - LLM interface with a Gemini provider. The model is chosen with `LLM_PROVIDER` and `LLM_MODEL`
