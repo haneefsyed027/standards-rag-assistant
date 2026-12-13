@@ -6,6 +6,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `uv run python -m rag.ingest` reads the IRIG 106 chapter PDFs in `data/raw/` page by page
+  and prints a summary per file, including a count of unrecognised symbol characters to review
+  (FR-1). Files without a chapter header, such as the cover and table of contents, are skipped.
+  If the PDFs are missing, it says where to download them. The folder can be changed with
+  `RAW_DIR`. See ADR 0003.
 - LLM interface with a Gemini provider. The model is chosen with `LLM_PROVIDER` and `LLM_MODEL`
   in `.env` (FR-12). Errors are shown in plain language and never include the API key.
   See ADR 0002.
@@ -15,6 +20,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `CLAUDE.md` working rules, this changelog, and Architecture Decision Records in `docs/decisions/`.
 
 ### Changed
+- Citations show the page number printed in the standard (e.g. `p. 4-12`), not the PDF
+  page position, so you can find the page in your copy (ADR 0003).
 - The default Gemini model is now `gemini-3.5-flash-lite`, because `gemini-2.5-flash` is no
   longer available to new users. Update `LLM_MODEL` in your own `.env`.
 

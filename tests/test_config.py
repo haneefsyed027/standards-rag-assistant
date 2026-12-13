@@ -1,6 +1,8 @@
+from pathlib import Path
+
 from rag.config import Settings
 
-ENV_NAMES = ("LLM_PROVIDER", "LLM_MODEL", "GEMINI_API_KEY")
+ENV_NAMES = ("LLM_PROVIDER", "LLM_MODEL", "GEMINI_API_KEY", "RAW_DIR")
 
 
 def test_defaults_match_env_example(monkeypatch):
@@ -27,3 +29,10 @@ def test_key_is_hidden_when_printed(monkeypatch):
     settings = Settings(_env_file=None)
     assert "fake-key" not in repr(settings)
     assert "fake-key" not in str(settings)
+
+
+def test_raw_dir_default_and_override(monkeypatch):
+    monkeypatch.delenv("RAW_DIR", raising=False)
+    assert Settings(_env_file=None).raw_dir == Path("data/raw")
+    monkeypatch.setenv("RAW_DIR", "other/pdfs")
+    assert Settings(_env_file=None).raw_dir == Path("other/pdfs")
