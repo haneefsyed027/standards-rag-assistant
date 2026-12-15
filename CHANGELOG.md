@@ -14,6 +14,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `RAW_DIR`. See ADR 0003.
 - The three sampling-factor formulas in Chapter 11 (pages 11-40 and 11-41) now read as clean
   text, e.g. `(1/2^K) * X`, instead of scattered pieces (FR-1). See ADR 0004.
+- Section numbers and titles are now detected in Chapters 4, 9, 10 and 11, including appendices,
+  so each passage can be traced to its section and printed page (FR-2). `uv run python -m rag.ingest`
+  shows the number of sections per chapter and lists any section numbers that seem to be missing.
+  Contents pages and acronym lists are left out. See ADR 0005.
 - LLM interface with a Gemini provider. The model is chosen with `LLM_PROVIDER` and `LLM_MODEL`
   in `.env` (FR-12). Errors are shown in plain language and never include the API key.
   See ADR 0002.

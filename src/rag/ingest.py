@@ -1,18 +1,21 @@
-"""Read the IRIG 106 chapter PDFs into one record per page (FR-1).
+"""Read the IRIG 106 chapter PDFs into pages (FR-1) and sections (FR-2).
 
 Each page keeps its chapter, its position in the PDF and its printed page label
 (e.g. "4-12"), which citations use (ADR 0003). The running header at the top of
 every page is removed so it does not repeat in every chunk.
 
+Section headings are found from their number, their position at the left margin and the
+space above them, because most have the same font size as body text (ADR 0005).
+
 Run `uv run python -m rag.ingest` to read every PDF in `data/raw/` and print a
-summary per file. Section detection (FR-2) and the search index (FR-3) come later.
+summary per file. The search index (FR-3) comes later.
 """
 
 import re
 import sys
 import unicodedata
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pymupdf
@@ -53,9 +56,39 @@ FORMULA_FIXES = {
     "X\n\u2217\n\uf0f7\uf0f7\n\uf0f8\n\uf0f6\n\uf0e7\uf0e7\n\uf0e8\n\uf0e6\n4\n1": "(1/4) * X",
 }
 
+# Heading layout in points (1/72 inch), measured on the IRIG 106-24R1 PDFs (ADR 0005).
+LEFT_MARGIN = 72.0  # x position where every section heading starts: a 1-inch margin
+MARGIN_TOLERANCE = 2.0  # table cells start at 77, so they stay outside
+MIN_HEADING_GAP = 18.0  # body lines are about 14 apart; the smallest gap above a heading is 19.8
+TITLE_MIN_SIZE = 13.0  # chapter and appendix titles are 14 pt; everything else is 12 or less
+SAME_LINE_TOLERANCE = 2.0  # pieces of text this close in height are on one printed line
+
+# "4.3.2 Frame Structure", "A.1. Bit Rate ...", "E.3.a. Arithmetic Operators".
+SECTION_RE = re.compile(r"((?:\d+|[A-Z])(?:\.\d+)+(?:\.[a-z])?)\.?\s+(\S.*)")
+# "CHAPTER 4" or "APPENDIX 4-A", on a line of its own above the title.
+TITLE_RE = re.compile(r"CHAPTER \d+|APPENDIX \d+-[A-Z]")
+
 
 class IngestError(Exception):
     """Raised when the PDFs cannot be read. The message is plain language (NFR-10)."""
+
+
+@dataclass(frozen=True)
+class Heading:
+    number: str  # as printed, without a final dot: "4.3.2", "A.1", "Appendix 4-A", "Chapter 4"
+    title: str
+    start: int  # where the heading begins in Page.text
+
+
+@dataclass(frozen=True)
+class Row:
+    """One printed line. PyMuPDF often returns a heading's number and title as two pieces."""
+
+    pieces: tuple[str, ...]  # text exactly as in the page text, used to find the row there
+    text: str  # pieces joined, without footnote marks
+    x: float  # left edge
+    y: float  # baseline, measured from the top of the page
+    size: float  # largest font size
 
 
 @dataclass(frozen=True)
@@ -65,6 +98,25 @@ class Page:
     page_index: int  # position in the PDF, counting from 1
     page_label: str | None  # printed page, e.g. "4-12"; None if the page has no header
     text: str  # page text without the running header
+    headings: tuple[Heading, ...] = ()  # section headings that start on this page, in order
+
+
+@dataclass(frozen=True)
+class SectionText:
+    """The part of a section that is on one page, so a citation can name the right page."""
+
+    page_index: int
+    page_label: str | None
+    text: str
+
+
+@dataclass(frozen=True)
+class Section:
+    source: str
+    chapter: int | None
+    number: str | None  # None for text before the first heading: cite the page only
+    title: str | None
+    parts: tuple[SectionText, ...]  # one per page, in order; the first includes the heading
 
 
 def parse_header(text: str) -> tuple[int, str] | None:
@@ -100,8 +152,155 @@ def private_use_chars(text: str) -> Counter[str]:
     return Counter(ch for ch in text if unicodedata.category(ch) == "Co")
 
 
+def page_rows(page: pymupdf.Page) -> list[Row]:
+    """Return the printed lines of a page in text order, without the running header."""
+    # Same flags as plain get_text(), so both return the same lines in the same order.
+    blocks = page.get_text("dict", flags=pymupdf.TEXTFLAGS_TEXT)["blocks"]
+    lines = []
+    for line in (line for block in blocks for line in block.get("lines", [])):
+        spans = [span for span in line["spans"] if span["text"].strip()]
+        if spans:
+            lines.append((line["bbox"][0], spans[0]["origin"][1], spans, line["spans"]))
+    if parse_header(page.get_text()) is not None:
+        lines = lines[3:]
+
+    rows: list[Row] = []
+    for x, y, spans, all_spans in lines:
+        piece = "".join(span["text"] for span in all_spans).strip()
+        # A raised digit is a footnote mark ("Bi-phase" + raised 6), not part of a title.
+        shown = "".join(
+            span["text"]
+            for span in all_spans
+            if not (
+                span["flags"] & pymupdf.TEXT_FONT_SUPERSCRIPT and span["text"].strip().isdigit()
+            )
+        )
+        shown = " ".join(shown.split())
+        size = max(span["size"] for span in spans)
+        if rows and abs(rows[-1].y - y) < SAME_LINE_TOLERANCE:
+            last = rows[-1]
+            text = f"{last.text} {shown}".strip()
+            rows[-1] = Row((*last.pieces, piece), text, last.x, last.y, max(last.size, size))
+        else:
+            rows.append(Row((piece,), shown, x, y, size))
+    return rows
+
+
+def number_key(number: str) -> tuple[tuple[int, int], ...]:
+    """Sort key for section numbers, so 10.9 < 10.10 and E.3 < E.3.a < E.4."""
+    return tuple((0, int(p)) if p.isdigit() else (1, ord(p)) for p in number.split("."))
+
+
+def is_section_heading(row: Row, rows: list[Row], number: str, chapter: int, after: str) -> bool:
+    """Apply the position and numbering rules of ADR 0005 to a row that starts with a number.
+
+    `after` is the previous heading's number, or "" if there is none yet.
+    """
+    # The first part must be this chapter's number or, inside an appendix, its letter.
+    in_title = after.startswith(("Chapter ", "Appendix "))
+    if after.startswith("Appendix "):
+        root = after[-1]
+    elif after and not in_title:
+        root = after.split(".")[0]
+    else:
+        root = str(chapter)
+    if number.split(".")[0] != root:
+        return False
+    if after and not in_title and number_key(number) <= number_key(after):
+        return False
+    if abs(row.x - LEFT_MARGIN) > MARGIN_TOLERANCE:
+        return False
+    above = [other.y for other in rows if other.y < row.y - SAME_LINE_TOLERANCE]
+    return not above or row.y - max(above) > MIN_HEADING_GAP  # no row above: top of the page
+
+
+def find_headings(rows: list[Row], text: str, chapter: int, after: str = "") -> list[Heading]:
+    """Return the headings on one page. `after` is the last heading number on earlier pages."""
+    headings: list[Heading] = []
+    position = 0
+    for i, row in enumerate(rows):
+        matched = [row]
+        if TITLE_RE.fullmatch(row.text) and row.size > TITLE_MIN_SIZE:
+            kind, name = row.text.split()
+            number = f"{kind.capitalize()} {name}"  # "APPENDIX 4-A" -> "Appendix 4-A"
+            for title_row in rows[i + 1 :]:  # the title is on the next line or lines
+                if title_row.size <= TITLE_MIN_SIZE:
+                    break
+                matched.append(title_row)
+            title = " ".join(r.text for r in matched[1:])
+        else:
+            match = SECTION_RE.fullmatch(row.text)
+            if match is None or not is_section_heading(row, rows, match[1], chapter, after):
+                continue
+            number, title = match.groups()
+
+        # Find the heading's own lines in the page text, after the previous heading.
+        pieces = (re.escape(piece.translate(SYMBOL_MAP)) for piece in row.pieces)
+        pattern = re.compile(r"^[ \t]*" + r"\s*\n\s*".join(pieces) + r"[ \t]*$", re.MULTILINE)
+        found = pattern.search(text, position)
+        if found is None:
+            continue  # a skipped number shows up as missing in the ingest summary
+        headings.append(Heading(number, title.translate(SYMBOL_MAP).rstrip(" ."), found.start()))
+        position = found.end()
+        after = number
+    return headings
+
+
+def is_front_matter(page: Page) -> bool:
+    """True for pages with a roman-numeral label (e.g. "4-iii"): contents lists and acronyms."""
+    return page.page_label is not None and not page.page_label.split("-")[1].isdigit()
+
+
+def build_sections(pages: list[Page]) -> list[Section]:
+    """Split page text at the headings. A section runs until the next one, across pages.
+
+    Front matter is left out: its contents lines would compete with the real sections in search.
+    """
+    sections: list[Section] = []
+    for page in pages:
+        if is_front_matter(page):
+            continue
+        starts = [heading.start for heading in page.headings]
+        # Text above the first heading continues the section from the page before.
+        carried = page.text[: starts[0] if starts else None].strip()
+        if carried:
+            part = SectionText(page.page_index, page.page_label, carried)
+            if sections and sections[-1].source == page.source:
+                sections[-1] = replace(sections[-1], parts=(*sections[-1].parts, part))
+            else:
+                sections.append(Section(page.source, page.chapter, None, None, (part,)))
+        for heading, end in zip(page.headings, [*starts[1:], None]):
+            text = page.text[heading.start : end].strip()
+            part = SectionText(page.page_index, page.page_label, text)
+            sections.append(
+                Section(page.source, page.chapter, heading.number, heading.title, (part,))
+            )
+    return sections
+
+
+def missing_numbers(numbers: list[str]) -> list[str]:
+    """Return section numbers that should exist but were not found.
+
+    4.3.3 implies 4.3.2 (the one before it) and 4.3 (its parent). A section missing from the
+    end of its group cannot be noticed this way.
+    """
+    found = set(numbers)
+    missing: list[str] = []
+    for number in numbers:
+        if "." not in number:
+            continue  # "Chapter 4" and "Appendix 4-A" are titles, not numbered sections
+        parent, last = number.rsplit(".", 1)
+        expected = [parent] if "." in parent else []
+        if last.isdigit() and int(last) > 1:
+            expected.append(f"{parent}.{int(last) - 1}")
+        elif last.isalpha() and last != "a":
+            expected.append(f"{parent}.{chr(ord(last) - 1)}")
+        missing += [n for n in expected if n not in found and n not in missing]
+    return missing
+
+
 def extract_pages(pdf_path: Path) -> list[Page]:
-    """Read one PDF and return one Page per page, in order."""
+    """Read one PDF and return one Page per page, in order, with its section headings."""
     try:
         doc = pymupdf.open(pdf_path)
     except (pymupdf.FileDataError, RuntimeError) as exc:
@@ -112,20 +311,28 @@ def extract_pages(pdf_path: Path) -> list[Page]:
 
     with doc:
         raw = [page.get_text() for page in doc]
+        rows = [page_rows(page) for page in doc]
 
     headers = [parse_header(text) for text in raw]
     # The file's chapter comes from its first page with a header; pages without one inherit it.
     file_chapter = next((h[0] for h in headers if h is not None), None)
-    return [
-        Page(
+    pages: list[Page] = []
+    last_number = ""
+    for index, (text, header) in enumerate(zip(raw, headers), start=1):
+        page = Page(
             source=pdf_path.name,
             chapter=header[0] if header else file_chapter,
             page_index=index,
             page_label=header[1] if header else None,
             text=clean_text(text),
         )
-        for index, (text, header) in enumerate(zip(raw, headers), start=1)
-    ]
+        if page.chapter is not None and not is_front_matter(page):
+            headings = find_headings(rows[index - 1], page.text, page.chapter, last_number)
+            if headings:
+                last_number = headings[-1].number
+                page = replace(page, headings=tuple(headings))
+        pages.append(page)
+    return pages
 
 
 def find_pdfs(raw_dir: Path) -> list[Path]:
@@ -150,18 +357,26 @@ def load_pages(raw_dir: Path) -> list[Page]:
 
 
 def summarize(source: str, pages: list[Page]) -> str:
-    """One summary line for a file, including its private-use characters for review."""
+    """One summary line for a file, with anything that needs review.
+
+    That is private-use characters and section numbers that seem to be missing.
+    """
     if not pages or pages[0].chapter is None:
         return f"{source}: skipped (no chapter header, e.g. cover or table of contents)"
     symbols: Counter[str] = Counter()
     for page in pages:
         symbols += private_use_chars(page.text)
+    numbers = [heading.number for page in pages for heading in page.headings]
     count = len(pages)
+    sections = sum(not number.startswith("Chapter ") for number in numbers)
     line = f"{source}: Chapter {pages[0].chapter}, {count} page{'s' if count != 1 else ''}, "
+    line += f"{sections} section{'s' if sections != 1 else ''}, "
     line += f"{sum(symbols.values())} private-use symbols"
     if symbols:
         codes = ", ".join(f"U+{ord(ch):04X} x{n}" for ch, n in sorted(symbols.items()))
         line += f" ({codes})"
+    if missing := missing_numbers(numbers):
+        line += f"; check the PDF for sections not found: {', '.join(missing)}"
     return line
 
 

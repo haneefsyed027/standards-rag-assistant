@@ -2,7 +2,8 @@
 
 - **Date:** 2026-12-13
 - **Status:** Accepted. Updated by [0004](0004-manual-formula-fixes.md): the bracketed formulas in
-  Chapter 11 are now fixed, and citations are worded in full.
+  Chapter 11 are now fixed, and citations are worded in full. Heading detection is in
+  [0005](0005-section-heading-detection.md); it uses position on the page, not font size.
 - **Requirements:** FR-1, FR-5, UI-3, NFR-10
 
 ## Context
