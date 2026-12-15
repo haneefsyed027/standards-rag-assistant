@@ -45,7 +45,7 @@ The system has two paths. Indexing runs once each time the PDFs change. Answerin
 
 ![RAG assistant architecture: indexing, answering, evaluation](images/architecture.png)
 
-**Indexing.** PyMuPDF reads each page and keeps its printed page label (e.g. "4-12", from the running header, which is then removed), its position in the PDF, and font sizes. Citations use the printed label (ADR 0003). Symbol-font characters and three garbled formulas in Chapter 11 are replaced with readable text (ADR 0003, ADR 0004). Section headings (like "4.3.2 Frame Structure") are found from font size plus the numbering pattern. Text is split into chunks of about 500 to 800 tokens with a small overlap, and each chunk is tagged with chapter, section number, title and page. Chunks are embedded into Chroma, and a BM25 keyword index is built beside it.
+**Indexing.** PyMuPDF reads each page and keeps its printed page label (e.g. "4-12", from the running header, which is then removed), its position in the PDF, and where each line sits on it. Citations use the printed label (ADR 0003). Symbol-font characters and three garbled formulas in Chapter 11 are replaced with readable text (ADR 0003, ADR 0004). Section headings (like "4.3.2 Frame Structure") are found from their number, the left margin and the space above them, because most have the same font size as body text (ADR 0005). Contents pages and acronym lists are left out. Text is split into chunks of about 500 to 800 tokens with a small overlap, and each chunk is tagged with chapter, section number, title and page. Chunks are embedded into Chroma, and a BM25 keyword index is built beside it.
 
 **Answering.** A question arrives from the web UI or `POST /ask`. If it names a chapter ("in Chapter 4") or the UI filter is set, search is limited to that chapter (FR-10). The question is searched in both indexes and the two result lists are merged (hybrid retrieval). The top chunks are grouped by chapter and ordered as described in Answer design (FR-15). The prompt tells the model to answer only from those chunks, cite each claim as \[Chapter 4, Section 4.3.2, Page 4-12\], and reply "Not found in IRIG 106" when they don't contain the answer (FR-5, FR-6). The answer streams back to the UI word by word (UI-2).
 
@@ -118,7 +118,7 @@ Each choice favours widely used, well-supported tools, while keeping the cost cl
 | Layer | Choice | Why |
 | --- | --- | --- |
 | Language and env | Python 3.12+, uv | Already set up; fast, reproducible installs |
-| PDF parsing | PyMuPDF | Keeps page numbers and font sizes, which we need for section headings |
+| PDF parsing | PyMuPDF | Gives the position and size of every line, which we need for section headings |
 | Chunking and retrieval | LangChain (splitters, retrievers) | Widely used; used lightly, not for everything |
 | Embeddings | bge-small, run locally | Free; switching model means re-running ingestion (FR-12) |
 | Vector store | Chroma (local) | No server to run; enough for a few thousand chunks |
@@ -214,7 +214,7 @@ The detailed task list (38 tasks, about 72 hours) is tracked separately. Weeks r
 | Risk | Effect | Fallback |
 | --- | --- | --- |
 | Tables and figures extract badly | Answers about table values are wrong | Measure with the table questions; try PyMuPDF table extraction; list as a known limit (FR-14 is a Could) |
-| Section headings are hard to detect | Citations point to the wrong section | Font size plus numbering pattern (e.g. 4.3.2); fall back to page-only citations |
+| Section headings are hard to detect | Citations point to the wrong section | Numbering pattern (e.g. 4.3.2) plus position on the page, checked against the contents pages (ADR 0005); fall back to page-only citations |
 | LLM invents facts | Wrong answers that look right | Strict prompt, two-check "Not found" rule, faithfulness tracked every run |
 | Gemini free-tier limits or changes | Development slows | FR-12 makes switching a one-line change; local Ollama as backup |
 | UI takes longer than planned (React is new) | Week 6 slips | UI-7 and UI-8 are Should and drop first; core RAG and evaluation are never cut |
