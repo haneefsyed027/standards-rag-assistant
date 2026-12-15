@@ -1,7 +1,8 @@
 # 0003. Page extraction: printed page labels, header removal, symbol characters
 
 - **Date:** 2026-12-13
-- **Status:** Accepted
+- **Status:** Accepted. Updated by [0004](0004-manual-formula-fixes.md): the bracketed formulas in
+  Chapter 11 are now fixed, and citations are worded in full.
 - **Requirements:** FR-1, FR-5, UI-3, NFR-10
 
 ## Context

@@ -43,6 +43,16 @@ SYMBOL_MAP = str.maketrans(
     }
 )
 
+# Formulas that PyMuPDF returns as scattered pieces, one per line and out of order, mapped to
+# readable text (ADR 0004). \uf0e6-\uf0e8 are the pieces of a tall "(", \uf0f6-\uf0f8 of a ")".
+# Keys are the exact text after SYMBOL_MAP, so the asterisk is already \u2217. All three are in
+# Chapter 11 (pages 11-40 and 11-41) and were checked against the printed page.
+FORMULA_FIXES = {
+    "X\n2\n1\nK\n\u2217\n\uf0f7\n\uf0f8\n\uf0f6\n\uf0e7\n\uf0e8\n\uf0e6": "(1/2^K) * X",
+    "X\n\u2217\n\uf0f7\uf0f8\n\uf0f6\n\uf0e7\uf0e8\n\uf0e6\n2\n1": "(1/2) * X",
+    "X\n\u2217\n\uf0f7\uf0f7\n\uf0f8\n\uf0f6\n\uf0e7\uf0e7\n\uf0e8\n\uf0e6\n4\n1": "(1/4) * X",
+}
+
 
 class IngestError(Exception):
     """Raised when the PDFs cannot be read. The message is plain language (NFR-10)."""
@@ -70,18 +80,22 @@ def parse_header(text: str) -> tuple[int, str] | None:
 
 
 def clean_text(text: str) -> str:
-    """Remove the running header (if present), map known symbols, trim trailing spaces."""
+    """Remove the running header, trim trailing spaces, fix known symbols and formulas."""
     lines = text.splitlines()
     if parse_header(text) is not None:
         lines = lines[3:]
     text = "\n".join(line.rstrip() for line in lines).strip("\n")
-    return text.translate(SYMBOL_MAP)
+    text = text.translate(SYMBOL_MAP)
+    for garbled, fixed in FORMULA_FIXES.items():  # after SYMBOL_MAP: keys use the real asterisk
+        text = text.replace(garbled, fixed)
+    return text
 
 
 def private_use_chars(text: str) -> Counter[str]:
     """Count private-use characters: symbol-font glyphs with no standard meaning.
 
-    Run on cleaned text, this counts only characters not in SYMBOL_MAP, kept for review.
+    Run on cleaned text, this counts only characters that SYMBOL_MAP and FORMULA_FIXES
+    did not handle, kept for review.
     """
     return Counter(ch for ch in text if unicodedata.category(ch) == "Co")
 

@@ -63,7 +63,7 @@ These detail FR-11: the web interface a telemetry engineer uses to ask questions
 | --- | --- | --- | --- |
 | UI-1 | Chat layout | Question box at the bottom, answers above; the session's earlier questions and answers stay on screen | Must |
 | UI-2 | Streaming | The answer appears word by word as it is generated, with a clear "searching the standard" state before that | Must |
-| UI-3 | Clickable citations | Each citation is a chip like "Ch 4 · 4.3.2 · p. 4-12"; clicking it opens a side panel with the exact source passage highlighted | Must |
+| UI-3 | Clickable citations | Each citation is a chip like "Chapter 4 · Section 4.3.2 · Page 4-12"; clicking it opens a side panel with the exact source passage highlighted | Must |
 | UI-4 | Chapter grouping | Multi-chapter answers (FR-15) show a heading per chapter | Must |
 | UI-5 | Chapter filter | A dropdown above the question box: "All chapters" by default, or one chapter (FR-10) | Must |
 | UI-6 | Plain-language states | Empty start screen with 3 example questions; friendly "not found" and error messages with what to do next (NFR-10) | Must |

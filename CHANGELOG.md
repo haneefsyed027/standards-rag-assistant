@@ -12,6 +12,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   for review. Files without a chapter header, such as the cover and table of contents, are skipped.
   If the PDFs are missing, it says where to download them. The folder can be changed with
   `RAW_DIR`. See ADR 0003.
+- The three sampling-factor formulas in Chapter 11 (pages 11-40 and 11-41) now read as clean
+  text, e.g. `(1/2^K) * X`, instead of scattered pieces (FR-1). See ADR 0004.
 - LLM interface with a Gemini provider. The model is chosen with `LLM_PROVIDER` and `LLM_MODEL`
   in `.env` (FR-12). Errors are shown in plain language and never include the API key.
   See ADR 0002.
@@ -21,8 +23,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `CLAUDE.md` working rules, this changelog, and Architecture Decision Records in `docs/decisions/`.
 
 ### Changed
-- Citations show the page number printed in the standard (e.g. `p. 4-12`), not the PDF
+- Citations show the page number printed in the standard (e.g. `Page 4-12`), not the PDF
   page position, so you can find the page in your copy (ADR 0003).
+- Citation wording is now designed to be shown in full: `Chapter 4 · Section 4.3.2 · Page 4-12`
+  (UI-3).
 - The default Gemini model is now `gemini-3.5-flash-lite`, because `gemini-2.5-flash` is no
   longer available to new users. Update `LLM_MODEL` in your own `.env`.
 

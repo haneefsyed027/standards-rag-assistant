@@ -237,3 +237,44 @@ def test_clean_text_keeps_unmapped_private_use_characters():
 def test_mapped_symbols_are_no_longer_counted():
     cleaned = clean_text("k \uf0bb 0.7, \uf066 and \uf0e6")
     assert private_use_chars(cleaned) == Counter({"\uf0e6": 1})
+
+
+# FORMULA_FIXES: raw text as PyMuPDF returns it, with the SymbolMT asterisk (U+F02A).
+
+RAW_HALF_TO_K = "X\n2\n1\nK\n\uf02a\n\uf0f7\n\uf0f8\n\uf0f6\n\uf0e7\n\uf0e8\n\uf0e6"
+RAW_HALF = "X\n\uf02a\n\uf0f7\uf0f8\n\uf0f6\n\uf0e7\uf0e8\n\uf0e6\n2\n1"
+RAW_QUARTER = "X\n\uf02a\n\uf0f7\uf0f7\n\uf0f8\n\uf0f6\n\uf0e7\uf0e7\n\uf0e8\n\uf0e6\n4\n1"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (RAW_HALF_TO_K, "(1/2^K) * X"),
+        (RAW_HALF, "(1/2) * X"),
+        (RAW_QUARTER, "(1/4) * X"),
+    ],
+)
+def test_clean_text_fixes_garbled_formula_and_keeps_lines_around_it(raw, expected):
+    cleaned = clean_text(f"The\n{raw}\nsubchannel(s) appear")
+    assert cleaned == f"The\n{expected}\nsubchannel(s) appear"
+    assert private_use_chars(cleaned) == Counter()
+
+
+def test_clean_text_fixes_formula_lines_with_trailing_spaces():
+    assert clean_text(RAW_HALF.replace("\n", " \n")) == "(1/2) * X"
+
+
+def test_clean_text_fixes_several_formulas_on_one_page():
+    assert clean_text(f"{RAW_HALF}\nand\n{RAW_QUARTER}") == "(1/2) * X\nand\n(1/4) * X"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "X\n2\n1\nK",  # same letters and digits, no brackets
+        "X\n\u2217\n\uf0f7\uf0f8\n\uf0f6\n2\n1",  # only the closing bracket
+        "X\n\u2217\n\uf0f7\uf0f8\n\uf0f6\n\uf0e7\uf0e8\n\uf0e6\n3\n1",  # 1/3: not a known formula
+    ],
+)
+def test_clean_text_leaves_text_that_is_not_an_exact_formula_match(text):
+    assert clean_text(text) == text

@@ -45,9 +45,9 @@ The system has two paths. Indexing runs once each time the PDFs change. Answerin
 
 ![RAG assistant architecture: indexing, answering, evaluation](images/architecture.png)
 
-**Indexing.** PyMuPDF reads each page and keeps its printed page label (e.g. "4-12", from the running header, which is then removed), its position in the PDF, and font sizes. Citations use the printed label (ADR 0003). Section headings (like "4.3.2 Frame Structure") are found from font size plus the numbering pattern. Text is split into chunks of about 500 to 800 tokens with a small overlap, and each chunk is tagged with chapter, section number, title and page. Chunks are embedded into Chroma, and a BM25 keyword index is built beside it.
+**Indexing.** PyMuPDF reads each page and keeps its printed page label (e.g. "4-12", from the running header, which is then removed), its position in the PDF, and font sizes. Citations use the printed label (ADR 0003). Symbol-font characters and three garbled formulas in Chapter 11 are replaced with readable text (ADR 0003, ADR 0004). Section headings (like "4.3.2 Frame Structure") are found from font size plus the numbering pattern. Text is split into chunks of about 500 to 800 tokens with a small overlap, and each chunk is tagged with chapter, section number, title and page. Chunks are embedded into Chroma, and a BM25 keyword index is built beside it.
 
-**Answering.** A question arrives from the web UI or `POST /ask`. If it names a chapter ("in Chapter 4") or the UI filter is set, search is limited to that chapter (FR-10). The question is searched in both indexes and the two result lists are merged (hybrid retrieval). The top chunks are grouped by chapter and ordered as described in Answer design (FR-15). The prompt tells the model to answer only from those chunks, cite each claim as \[Ch 4, 4.3.2, p. 4-12\], and reply "Not found in IRIG 106" when they don't contain the answer (FR-5, FR-6). The answer streams back to the UI word by word (UI-2).
+**Answering.** A question arrives from the web UI or `POST /ask`. If it names a chapter ("in Chapter 4") or the UI filter is set, search is limited to that chapter (FR-10). The question is searched in both indexes and the two result lists are merged (hybrid retrieval). The top chunks are grouped by chapter and ordered as described in Answer design (FR-15). The prompt tells the model to answer only from those chunks, cite each claim as \[Chapter 4, Section 4.3.2, Page 4-12\], and reply "Not found in IRIG 106" when they don't contain the answer (FR-5, FR-6). The answer streams back to the UI word by word (UI-2).
 
 **Startup.** On start, the app checks for an index. If the PDFs are present but no index exists, it builds one; if the PDFs are missing, it shows a plain message with the download link, and `/health` reports not ready (FR-3, FR-8, NFR-10).
 
@@ -97,11 +97,13 @@ The interface is a single page: the conversation on the left, and a source panel
 
 ![Web interface layout: chat, citation chips, source panel](images/ui-layout.png)
 
+The citation wording in this picture is out of date. Citations are shown in full, as "Chapter 4 · Section 4.3.2 · Page 4-12".
+
 | Area | What it does | Requirements |
 | --- | --- | --- |
 | Header | App name, chapter filter ("All chapters" by default), light and dark toggle | UI-5, UI-9, FR-10 |
 | Conversation | Questions and answers for this session; answer streams in; one heading per chapter | UI-1, UI-2, UI-4, FR-15 |
-| Citation chips | "Ch 4 · 4.3.2 · p. 4-12"; click opens the passage | UI-3, FR-5 |
+| Citation chips | "Chapter 4 · Section 4.3.2 · Page 4-12"; click opens the passage | UI-3, FR-5 |
 | Source panel | Passage text with the cited part highlighted; full screen on a phone | UI-3, UI-9, FR-7 |
 | Under each answer | Copy answer, copy citation, Helpful? Yes or No | UI-7, UI-8 |
 | Empty and error states | 3 example questions on first open; plain-language messages | UI-6, NFR-10 |
