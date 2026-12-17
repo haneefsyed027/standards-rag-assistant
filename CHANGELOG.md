@@ -18,6 +18,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   so each passage can be traced to its section and printed page (FR-2). `uv run python -m rag.ingest`
   shows the number of sections per chapter and lists any section numbers that seem to be missing.
   Contents pages and acronym lists are left out. See ADR 0005.
+- Sections are now split into short passages ("chunks"), each tagged with its chapter, section,
+  title and one printed page, so every citation names the exact page (FR-2). Blank pages and
+  sections with only a heading are skipped. `uv run python -m rag.ingest` shows the number of chunks
+  per chapter. The first run downloads a small tokenizer file (about 700 KB), so it needs an
+  internet connection. The embedding model can be changed with `EMBEDDING_MODEL` (FR-12).
+  See ADR 0006.
 - LLM interface with a Gemini provider. The model is chosen with `LLM_PROVIDER` and `LLM_MODEL`
   in `.env` (FR-12). Errors are shown in plain language and never include the API key.
   See ADR 0002.
@@ -27,6 +33,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `CLAUDE.md` working rules, this changelog, and Architecture Decision Records in `docs/decisions/`.
 
 ### Changed
+- The ingest summary counts appendix titles separately, e.g. `25 sections, 2 appendices`. Before,
+  they were included in the number of sections.
+- `data/index/`, where the search index will be stored, is now ignored by Git.
 - Citations show the page number printed in the standard (e.g. `Page 4-12`), not the PDF
   page position, so you can find the page in your copy (ADR 0003).
 - Citation wording is now designed to be shown in full: `Chapter 4 · Section 4.3.2 · Page 4-12`

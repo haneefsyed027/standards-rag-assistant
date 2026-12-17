@@ -2,7 +2,7 @@ from pathlib import Path
 
 from rag.config import Settings
 
-ENV_NAMES = ("LLM_PROVIDER", "LLM_MODEL", "GEMINI_API_KEY", "RAW_DIR")
+ENV_NAMES = ("LLM_PROVIDER", "LLM_MODEL", "GEMINI_API_KEY", "EMBEDDING_MODEL", "RAW_DIR")
 
 
 def test_defaults_match_env_example(monkeypatch):
@@ -11,6 +11,7 @@ def test_defaults_match_env_example(monkeypatch):
     settings = Settings(_env_file=None)  # ignore the developer's real .env
     assert settings.llm_provider == "gemini"
     assert settings.llm_model == "gemini-3.5-flash-lite"
+    assert settings.embedding_model == "BAAI/bge-small-en-v1.5"
     assert settings.gemini_api_key.get_secret_value() == ""
 
 
@@ -18,7 +19,9 @@ def test_reads_environment_variables(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "other")
     monkeypatch.setenv("LLM_MODEL", "some-model")
     monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    monkeypatch.setenv("EMBEDDING_MODEL", "other/model")
     settings = Settings(_env_file=None)
+    assert settings.embedding_model == "other/model"
     assert settings.llm_provider == "other"
     assert settings.llm_model == "some-model"
     assert settings.gemini_api_key.get_secret_value() == "fake-key"

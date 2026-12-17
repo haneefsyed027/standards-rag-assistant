@@ -271,10 +271,11 @@ def test_summary_counts_sections_and_names_missing_ones(tmp_path):
         [
             ("4-1", [line("CHAPTER 4", size=14), line("PCM Standards", 28, size=14)]),
             ("4-2", [heading("4.1 General"), heading("4.3 Frames")]),
+            ("A-1", [line("APPENDIX 4-A", size=14), line("Notes", 28, size=14)]),
         ],
     )
-    assert summarize("ch.pdf", extract_pages(pdf)) == (
-        "ch.pdf: Chapter 4, 2 pages, 2 sections, 0 private-use symbols; "
+    assert summarize("ch.pdf", extract_pages(pdf), 5) == (
+        "ch.pdf: Chapter 4, 3 pages, 2 sections, 1 appendix, 5 chunks, 0 private-use symbols; "
         "check the PDF for sections not found: 4.2"
     )
 
