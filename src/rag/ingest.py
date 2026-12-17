@@ -7,6 +7,8 @@ every page is removed so it does not repeat in every chunk.
 Section headings are found from their number, their position at the left margin and the
 space above them, because most have the same font size as body text (ADR 0005).
 
+Sections are then split into chunks by `rag.chunk` (ADR 0006).
+
 Run `uv run python -m rag.ingest` to read every PDF in `data/raw/` and print a
 summary per file. The search index (FR-3) comes later.
 """
@@ -20,7 +22,9 @@ from pathlib import Path
 
 import pymupdf
 
+from rag.chunk import build_chunks
 from rag.config import get_settings
+from rag.llm.tokens import TokenizerError, load_token_counter
 
 DOWNLOAD_URL = "https://www.trmc.osd.mil/wiki/x/V6H9Ew"
 
@@ -356,7 +360,12 @@ def load_pages(raw_dir: Path) -> list[Page]:
     return pages
 
 
-def summarize(source: str, pages: list[Page]) -> str:
+def counted(count: int, singular: str, plural: str) -> str:
+    """Return e.g. "1 page" or "2 pages"."""
+    return f"{count} {singular if count == 1 else plural}"
+
+
+def summarize(source: str, pages: list[Page], chunk_count: int) -> str:
     """One summary line for a file, with anything that needs review.
 
     That is private-use characters and section numbers that seem to be missing.
@@ -367,10 +376,13 @@ def summarize(source: str, pages: list[Page]) -> str:
     for page in pages:
         symbols += private_use_chars(page.text)
     numbers = [heading.number for page in pages for heading in page.headings]
-    count = len(pages)
-    sections = sum(not number.startswith("Chapter ") for number in numbers)
-    line = f"{source}: Chapter {pages[0].chapter}, {count} page{'s' if count != 1 else ''}, "
-    line += f"{sections} section{'s' if sections != 1 else ''}, "
+    # Chapter and appendix titles are headings too, but not numbered sections.
+    appendices = sum(number.startswith("Appendix ") for number in numbers)
+    sections = sum(not number.startswith(("Chapter ", "Appendix ")) for number in numbers)
+    line = f"{source}: Chapter {pages[0].chapter}, {counted(len(pages), 'page', 'pages')}, "
+    line += f"{counted(sections, 'section', 'sections')}, "
+    line += f"{counted(appendices, 'appendix', 'appendices')}, "
+    line += f"{counted(chunk_count, 'chunk', 'chunks')}, "
     line += f"{sum(symbols.values())} private-use symbols"
     if symbols:
         codes = ", ".join(f"U+{ord(ch):04X} x{n}" for ch, n in sorted(symbols.items()))
@@ -381,13 +393,18 @@ def summarize(source: str, pages: list[Page]) -> str:
 
 
 def main() -> int:
-    raw_dir = get_settings().raw_dir
+    settings = get_settings()
     try:
-        for pdf in find_pdfs(raw_dir):
-            print(summarize(pdf.name, extract_pages(pdf)))
-    except IngestError as exc:
+        files = {pdf.name: extract_pages(pdf) for pdf in find_pdfs(settings.raw_dir)}
+        pages = [page for file_pages in files.values() for page in file_pages]
+        count_tokens = load_token_counter(settings.embedding_model)
+        chunks = build_chunks(build_sections(pages), count_tokens)
+    except (IngestError, TokenizerError) as exc:
         print(exc, file=sys.stderr)
         return 1
+    chunk_counts = Counter(chunk.source for chunk in chunks)
+    for source, file_pages in files.items():
+        print(summarize(source, file_pages, chunk_counts[source]))
     return 0
 
 

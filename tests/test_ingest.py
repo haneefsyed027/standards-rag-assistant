@@ -6,6 +6,7 @@ from pathlib import Path
 import pymupdf
 import pytest
 
+from rag import ingest
 from rag.ingest import (
     DOWNLOAD_URL,
     IngestError,
@@ -19,6 +20,7 @@ from rag.ingest import (
     private_use_chars,
     summarize,
 )
+from rag.llm.tokens import TokenizerError
 
 MARKING = "DISTRIBUTION A: APPROVED FOR PUBLIC RELEASE"
 
@@ -176,34 +178,51 @@ def page(text: str, chapter: int | None = 4, index: int = 1) -> Page:
 
 def test_summarize_reports_pages_and_private_use_counts():
     pages = [page("a  b ", index=1), page("", index=2)]
-    assert summarize("ch4.pdf", pages) == (
-        "ch4.pdf: Chapter 4, 2 pages, 0 sections, 3 private-use symbols (U+F066 x2, U+F070 x1)"
+    assert summarize("ch4.pdf", pages, 2) == (
+        "ch4.pdf: Chapter 4, 2 pages, 0 sections, 0 appendices, 2 chunks, "
+        "3 private-use symbols (U+F066 x2, U+F070 x1)"
     )
 
 
 def test_summarize_with_no_private_use_symbols():
-    assert (
-        summarize("ch4.pdf", [page("plain")])
-        == "ch4.pdf: Chapter 4, 1 page, 0 sections, 0 private-use symbols"
+    assert summarize("ch4.pdf", [page("plain")], 1) == (
+        "ch4.pdf: Chapter 4, 1 page, 0 sections, 0 appendices, 1 chunk, 0 private-use symbols"
     )
 
 
 def test_summarize_marks_file_without_chapter_as_skipped():
-    assert "skipped" in summarize("cover.pdf", [page("Cover", chapter=None)])
+    assert "skipped" in summarize("cover.pdf", [page("Cover", chapter=None)], 0)
 
 
 def test_main_prints_one_line_per_file(tmp_path, monkeypatch, capsys):
     make_pdf(tmp_path / "chapter04.pdf", [header(4, "4-1") + "Four", header(4, "4-2") + "More"])
     make_pdf(tmp_path / "cover.pdf", ["Cover page"])
     monkeypatch.setenv("RAW_DIR", str(tmp_path))
+    # Count words instead of tokens, so the test does not download a tokenizer.
+    monkeypatch.setattr(ingest, "load_token_counter", lambda model: lambda text: len(text.split()))
 
     assert main() == 0
 
     lines = capsys.readouterr().out.splitlines()
     assert lines == [
-        "chapter04.pdf: Chapter 4, 2 pages, 0 sections, 0 private-use symbols",
+        (
+            "chapter04.pdf: Chapter 4, 2 pages, 0 sections, 0 appendices, 2 chunks, "
+            "0 private-use symbols"
+        ),
         "cover.pdf: skipped (no chapter header, e.g. cover or table of contents)",
     ]
+
+
+def test_main_without_the_tokenizer_prints_plain_message_and_fails(tmp_path, monkeypatch, capsys):
+    def fail(model):
+        raise TokenizerError("Check your internet connection.")
+
+    make_pdf(tmp_path / "chapter04.pdf", [header(4, "4-1") + "Four"])
+    monkeypatch.setenv("RAW_DIR", str(tmp_path))
+    monkeypatch.setattr(ingest, "load_token_counter", fail)
+
+    assert main() == 1
+    assert capsys.readouterr().err == "Check your internet connection.\n"
 
 
 def test_main_without_pdfs_prints_plain_message_and_fails(tmp_path, monkeypatch, capsys):

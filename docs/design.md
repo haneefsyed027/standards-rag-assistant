@@ -45,7 +45,7 @@ The system has two paths. Indexing runs once each time the PDFs change. Answerin
 
 ![RAG assistant architecture: indexing, answering, evaluation](images/architecture.png)
 
-**Indexing.** PyMuPDF reads each page and keeps its printed page label (e.g. "4-12", from the running header, which is then removed), its position in the PDF, and where each line sits on it. Citations use the printed label (ADR 0003). Symbol-font characters and three garbled formulas in Chapter 11 are replaced with readable text (ADR 0003, ADR 0004). Section headings (like "4.3.2 Frame Structure") are found from their number, the left margin and the space above them, because most have the same font size as body text (ADR 0005). Contents pages and acronym lists are left out. Text is split into chunks of about 500 to 800 tokens with a small overlap, and each chunk is tagged with chapter, section number, title and page. Chunks are embedded into Chroma, and a BM25 keyword index is built beside it.
+**Indexing.** PyMuPDF reads each page and keeps its printed page label (e.g. "4-12", from the running header, which is then removed), its position in the PDF, and where each line sits on it. Citations use the printed label (ADR 0003). Symbol-font characters and three garbled formulas in Chapter 11 are replaced with readable text (ADR 0003, ADR 0004). Section headings (like "4.3.2 Frame Structure") are found from their number, the left margin and the space above them, because most have the same font size as body text (ADR 0005). Contents pages and acronym lists are left out. Each section is split between lines into chunks of at most 500 tokens, with up to 50 tokens of overlap, because the embedding model reads no more than 512. A chunk never crosses a page, so it cites exactly one. Each chunk is tagged with chapter, section number, title and page, and these are also added as a first line for search. Blank pages and sections with only a heading are skipped (ADR 0006). Chunks are embedded into Chroma, and a BM25 keyword index is built beside it.
 
 **Answering.** A question arrives from the web UI or `POST /ask`. If it names a chapter ("in Chapter 4") or the UI filter is set, search is limited to that chapter (FR-10). The question is searched in both indexes and the two result lists are merged (hybrid retrieval). The top chunks are grouped by chapter and ordered as described in Answer design (FR-15). The prompt tells the model to answer only from those chunks, cite each claim as \[Chapter 4, Section 4.3.2, Page 4-12\], and reply "Not found in IRIG 106" when they don't contain the answer (FR-5, FR-6). The answer streams back to the UI word by word (UI-2).
 
@@ -89,6 +89,8 @@ Answers are built from a fixed response structure, so the UI, the API and the ev
 }
 ```
 
+`chunk_id` is the chapter and the chunk's position in it. It changes when the chunk settings change, so evaluation questions and saved feedback refer to section and page instead (ADR 0006).
+
 `status` is `answered` or `not_found`. The UI turns each citation into a chip and opens the matching passage by `chunk_id` (UI-3).
 
 ## User interface design
@@ -119,7 +121,8 @@ Each choice favours widely used, well-supported tools, while keeping the cost cl
 | --- | --- | --- |
 | Language and env | Python 3.12+, uv | Already set up; fast, reproducible installs |
 | PDF parsing | PyMuPDF | Gives the position and size of every line, which we need for section headings |
-| Chunking and retrieval | LangChain (splitters, retrievers) | Widely used; used lightly, not for everything |
+| Chunking | Plain Python, with the embedding model's own tokenizer (`tokenizers`) | Sections and pages already give the split points; exact token counts (ADR 0006) |
+| Retrieval | LangChain (retrievers) | Widely used; used lightly, not for everything |
 | Embeddings | bge-small, run locally | Free; switching model means re-running ingestion (FR-12) |
 | Vector store | Chroma (local) | No server to run; enough for a few thousand chunks |
 | Keyword search | BM25 (rank-bm25) | Standards are full of exact terms like "Minor Frame" that vectors miss |

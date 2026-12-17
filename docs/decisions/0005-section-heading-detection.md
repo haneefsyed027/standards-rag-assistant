@@ -62,6 +62,9 @@ Checked on 2026-12-15 against each chapter's own contents pages:
 | 10 | 122 | 69 | 0 |
 | 11 | 70 | 22 | 0 |
 
+The counts include the appendix titles (2, 6, 3 and 2). Since ADR 0006 the ingest summary shows those
+separately, e.g. `25 sections, 2 appendices` for Chapter 4.
+
 All 201 listed headings also match on title and printed page. The contents pages leave out many
 deeper sections, so the numbering was checked too: no number is skipped. `tests/test_sections.py`
 repeats these checks when the PDFs are in `data/raw`, and skips them when they are not.
@@ -77,7 +80,7 @@ repeats these checks when the PDFs are in `data/raw`, and skips them when they a
 - Every chunk can be tagged with its chapter, section number, title and page (FR-2).
 - The rules fit this edition's layout. If the margin or line spacing changes, headings will be
   missed. The ingest summary lists numbers that seem to be missing, but it cannot notice a section
-  missing from the end of its group, so also compare the section count per chapter with the table.
+  missing from the end of its group, so also compare the sections plus appendices per chapter with the table.
 - A wrapped sentence at the top of a page has no gap to check. Only rules 1, 2, 3 and 5 protect
   against it. This does not happen in the current PDFs.
 - Text before the first heading in a file has no section number and is cited by page only.
