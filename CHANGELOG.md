@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `uv run python -m rag.ingest` now also prepares the passages for search: it turns each one into
+  a vector with the bge-small model, run on your own computer, and saves them in `data/index/`
+  (FR-3). Running it again replaces the earlier build, so nothing is duplicated. It takes about
+  3.5 minutes on a laptop and shows its progress. The first run downloads the model (67 MB) into
+  `data/models/`, so it needs an internet connection. The folders can be changed with `INDEX_DIR`
+  and `EMBEDDING_CACHE_DIR`, and the model with `EMBEDDING_MODEL` (FR-12). See ADR 0007.
 - `uv run python -m rag.ingest` reads the IRIG 106 chapter PDFs in `data/raw/` page by page
   and prints a summary per file (FR-1). Symbol-font characters are turned into real
   characters (φ, π, α, ≈, ∗), so they can be searched; any others are counted in the summary

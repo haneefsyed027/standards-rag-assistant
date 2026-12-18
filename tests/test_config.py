@@ -39,3 +39,16 @@ def test_raw_dir_default_and_override(monkeypatch):
     assert Settings(_env_file=None).raw_dir == Path("data/raw")
     monkeypatch.setenv("RAW_DIR", "other/pdfs")
     assert Settings(_env_file=None).raw_dir == Path("other/pdfs")
+
+
+def test_index_and_model_folders_default_and_override(monkeypatch):
+    monkeypatch.delenv("INDEX_DIR", raising=False)
+    monkeypatch.delenv("EMBEDDING_CACHE_DIR", raising=False)
+    settings = Settings(_env_file=None)
+    assert settings.index_dir == Path("data/index")
+    assert settings.embedding_cache_dir == Path("data/models")
+    monkeypatch.setenv("INDEX_DIR", "other/index")
+    monkeypatch.setenv("EMBEDDING_CACHE_DIR", "other/models")
+    settings = Settings(_env_file=None)
+    assert settings.index_dir == Path("other/index")
+    assert settings.embedding_cache_dir == Path("other/models")

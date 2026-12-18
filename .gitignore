@@ -7,5 +7,6 @@ __pycache__/
 data/raw/*
 !data/raw/.gitkeep
 data/index/
+data/models/
 *.egg-info/
 .DS_Store
