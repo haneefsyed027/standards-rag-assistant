@@ -9,12 +9,14 @@ space above them, because most have the same font size as body text (ADR 0005).
 
 Sections are then split into chunks by `rag.chunk` (ADR 0006).
 
-Run `uv run python -m rag.ingest` to read every PDF in `data/raw/` and print a
-summary per file. The search index (FR-3) comes later.
+Run `uv run python -m rag.ingest` to read every PDF in `data/raw/`, print a summary per file,
+and save the chunks with their vectors in `data/index/` for search (FR-3, ADR 0007). Each run
+replaces the previous one.
 """
 
 import re
 import sys
+import time
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass, replace
@@ -24,6 +26,9 @@ import pymupdf
 
 from rag.chunk import build_chunks
 from rag.config import get_settings
+from rag.index import IndexBuildError, build_index
+from rag.llm.base import EmbeddingError
+from rag.llm.embed import get_embedder
 from rag.llm.tokens import TokenizerError, load_token_counter
 
 DOWNLOAD_URL = "https://www.trmc.osd.mil/wiki/x/V6H9Ew"
@@ -405,7 +410,23 @@ def main() -> int:
     chunk_counts = Counter(chunk.source for chunk in chunks)
     for source, file_pages in files.items():
         print(summarize(source, file_pages, chunk_counts[source]))
+
+    print(f"Preparing {len(chunks)} passages for search. This takes a few minutes.", flush=True)
+    start = time.perf_counter()
+    try:
+        embedder = get_embedder(settings.embedding_model, settings.embedding_cache_dir)
+        saved = build_index(chunks, embedder, settings.index_dir, on_progress=print_progress)
+    except (EmbeddingError, IndexBuildError) as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    seconds = round(time.perf_counter() - start)
+    print(f"Ready to search: {saved} passages saved in {settings.index_dir} ({seconds} s).")
     return 0
+
+
+def print_progress(done: int, total: int) -> None:
+    """Show how far the slow step has got, e.g. "  300 of 789 passages"."""
+    print(f"  {done} of {total} passages", flush=True)
 
 
 if __name__ == "__main__":

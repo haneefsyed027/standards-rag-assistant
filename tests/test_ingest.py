@@ -7,6 +7,7 @@ import pymupdf
 import pytest
 
 from rag import ingest
+from rag.index import COLLECTION, open_client
 from rag.ingest import (
     DOWNLOAD_URL,
     IngestError,
@@ -194,23 +195,48 @@ def test_summarize_marks_file_without_chapter_as_skipped():
     assert "skipped" in summarize("cover.pdf", [page("Cover", chapter=None)], 0)
 
 
-def test_main_prints_one_line_per_file(tmp_path, monkeypatch, capsys):
+def use_fakes(monkeypatch, embedder):
+    """Count words instead of tokens and use a fake embedding model, so nothing is downloaded."""
+    monkeypatch.setattr(ingest, "load_token_counter", lambda model: lambda text: len(text.split()))
+    monkeypatch.setattr(ingest, "get_embedder", lambda model, cache_dir: embedder)
+
+
+def test_main_prints_one_line_per_file_and_saves_the_chunks(
+    tmp_path, monkeypatch, capsys, fake_embedder
+):
     make_pdf(tmp_path / "chapter04.pdf", [header(4, "4-1") + "Four", header(4, "4-2") + "More"])
     make_pdf(tmp_path / "cover.pdf", ["Cover page"])
     monkeypatch.setenv("RAW_DIR", str(tmp_path))
-    # Count words instead of tokens, so the test does not download a tokenizer.
-    monkeypatch.setattr(ingest, "load_token_counter", lambda model: lambda text: len(text.split()))
+    index_dir = tmp_path / "index"  # INDEX_DIR, set for every test in conftest.py
+    use_fakes(monkeypatch, fake_embedder)
 
     assert main() == 0
 
     lines = capsys.readouterr().out.splitlines()
-    assert lines == [
+    assert lines[:4] == [
         (
             "chapter04.pdf: Chapter 4, 2 pages, 0 sections, 0 appendices, 2 chunks, "
             "0 private-use symbols"
         ),
         "cover.pdf: skipped (no chapter header, e.g. cover or table of contents)",
+        "Preparing 2 passages for search. This takes a few minutes.",
+        "  2 of 2 passages",
     ]
+    assert lines[4].startswith(f"Ready to search: 2 passages saved in {index_dir} (")
+    assert len(lines) == 5
+    assert open_client(index_dir).get_collection(COLLECTION).count() == 2
+
+
+def test_main_when_the_embedding_model_fails_prints_plain_message_and_fails(
+    tmp_path, monkeypatch, capsys, fake_embedder
+):
+    make_pdf(tmp_path / "chapter04.pdf", [header(4, "4-1") + "Four"])
+    monkeypatch.setenv("RAW_DIR", str(tmp_path))
+    fake_embedder.fail = True
+    use_fakes(monkeypatch, fake_embedder)
+
+    assert main() == 1
+    assert capsys.readouterr().err == "The embedding model stopped with an error.\n"
 
 
 def test_main_without_the_tokenizer_prints_plain_message_and_fails(tmp_path, monkeypatch, capsys):

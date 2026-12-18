@@ -1,6 +1,10 @@
-"""LLM providers behind one interface. Pick one with `get_llm` (FR-12)."""
+"""Model providers behind one interface each (FR-12).
 
-from rag.llm.base import LLM, LLMError
+Pick an LLM with `get_llm` and an embedding model with `get_embedder`.
+"""
+
+from rag.llm.base import LLM, Embedder, EmbeddingError, LLMError
+from rag.llm.embed import FastEmbedEmbedder, get_embedder
 from rag.llm.gemini import GeminiLLM
 
 PROVIDERS: dict[str, type[LLM]] = {
@@ -17,4 +21,14 @@ def get_llm(provider: str, model: str, api_key: str) -> LLM:
     return cls(model=model, api_key=api_key)
 
 
-__all__ = ["LLM", "PROVIDERS", "GeminiLLM", "LLMError", "get_llm"]
+__all__ = [
+    "LLM",
+    "PROVIDERS",
+    "Embedder",
+    "EmbeddingError",
+    "FastEmbedEmbedder",
+    "GeminiLLM",
+    "LLMError",
+    "get_embedder",
+    "get_llm",
+]

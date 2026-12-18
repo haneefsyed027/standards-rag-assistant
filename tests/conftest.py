@@ -1,0 +1,50 @@
+"""Shared test setup.
+
+Tests never download a model: Hugging Face is put in offline mode, so an accidental download
+fails at once instead of quietly taking minutes. Embedding tests use `FakeEmbedder`.
+"""
+
+import hashlib
+import os
+
+import pytest
+
+# Set before any test module imports fastembed or huggingface_hub, which read it on import.
+os.environ["HF_HUB_OFFLINE"] = "1"
+
+from rag.llm.base import Embedder, EmbeddingError  # after the setting above
+
+
+class FakeEmbedder(Embedder):
+    """Makes small vectors from a hash of the text: the same text always gives the same vector."""
+
+    def __init__(self, dimension: int = 8, fail: bool = False) -> None:
+        self.model = "fake/embedder"
+        self.dimension = dimension
+        self.fail = fail
+        self.batches: list[int] = []  # size of each embed_documents call, to check batching
+
+    def _vector(self, text: str) -> list[float]:
+        digest = hashlib.sha256(text.encode()).digest()
+        return [byte / 255 for byte in digest[: self.dimension]]
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        if self.fail:
+            raise EmbeddingError("The embedding model stopped with an error.")
+        self.batches.append(len(texts))
+        return [self._vector(text) for text in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._vector(text)
+
+
+@pytest.fixture(autouse=True)
+def keep_data_out_of_the_repo(tmp_path, monkeypatch):
+    """Point the index and model folders at a temporary folder, so tests never touch data/."""
+    monkeypatch.setenv("INDEX_DIR", str(tmp_path / "index"))
+    monkeypatch.setenv("EMBEDDING_CACHE_DIR", str(tmp_path / "models"))
+
+
+@pytest.fixture
+def fake_embedder() -> FakeEmbedder:
+    return FakeEmbedder()

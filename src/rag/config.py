@@ -1,6 +1,6 @@
 """Settings read from environment variables and the `.env` file.
 
-LLM and embedding settings and the PDF folder; later tasks add index paths and retrieval settings.
+LLM and embedding settings and the data folders; later tasks add retrieval settings.
 """
 
 from pathlib import Path
@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     # Folder with the IRIG 106 chapter PDFs (FR-1). Relative to where commands run (repo root).
     raw_dir: Path = Path("data/raw")
+    # Folder where the chunks and their vectors are saved for search (FR-3). Git-ignored.
+    index_dir: Path = Path("data/index")
+    # Folder where the embedding model is saved after its first download. Git-ignored.
+    embedding_cache_dir: Path = Path("data/models")
 
 
 def get_settings() -> Settings:
