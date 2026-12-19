@@ -24,7 +24,7 @@ uv run python -m rag.eval                # run the evaluation set
 ```
 
 ## Layout (target, see docs/design.md)
-`src/rag/` config, ingest, chunk, index, retrieve, answer, llm/, api, eval ·
+`src/rag/` config, ingest, chunk, index, keyword, retrieve, answer, llm/, api, eval ·
 `web/` React + TypeScript UI · `eval/` questions and results · `tests/` pytest ·
 `data/raw/` source PDFs (git-ignored) · `data/index/` built index (git-ignored).
 
