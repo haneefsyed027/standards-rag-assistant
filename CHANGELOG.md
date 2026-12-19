@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `uv run python -m rag.ingest` now also saves the keywords of every passage, in the same step, so
+  exact terms such as `0xEB25`, `4.3.2` or `Format 1` can be found (FR-3). This adds less than a
+  second. Nothing new to install. Run the command again to add the keywords to an earlier build.
+  Asking questions comes in a later version. See ADR 0008.
 - `uv run python -m rag.ingest` now also prepares the passages for search: it turns each one into
   a vector with the bge-small model, run on your own computer, and saves them in `data/index/`
   (FR-3). Running it again replaces the earlier build, so nothing is duplicated. It takes about

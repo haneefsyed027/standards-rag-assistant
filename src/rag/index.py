@@ -1,4 +1,6 @@
-"""Save the chunks and their vectors in Chroma, so they can be searched (FR-3, ADR 0007).
+"""Save the chunks for search: vectors in Chroma (ADR 0007), keywords beside it (ADR 0008).
+
+Both are built in one step from the same chunks, so they always have the same chunk ids (FR-3).
 
 Every build starts from scratch: the old chunks are replaced, never added to. A `chunk_id` is a
 position (e.g. "c4-0132"), so adding to an old build could leave chunks that no longer exist.
@@ -15,10 +17,11 @@ from chromadb.config import Settings as ChromaSettings
 from chromadb.errors import NotFoundError
 
 from rag.chunk import MAX_TOKENS, OVERLAP_TOKENS, Chunk
+from rag.keyword import KEYWORDS_FILE, KeywordIndex
 from rag.llm.base import Embedder
 
 COLLECTION = "irig106"  # Chroma's name for the set of chunks; one per build
-CHROMA_SUBDIR = "chroma"  # Chroma's files go in data/index/chroma; BM25 will sit beside it
+CHROMA_SUBDIR = "chroma"  # Chroma's files go in data/index/chroma, beside KEYWORDS_FILE
 EMBED_BATCH = 100  # chunks embedded at a time, so progress can be shown between batches
 
 ProgressCallback = Callable[[int, int], None]  # called with (chunks done, chunks in total)
@@ -69,10 +72,11 @@ def build_index(
     index_dir: Path,
     on_progress: ProgressCallback | None = None,
 ) -> int:
-    """Embed `chunks` and save them in `index_dir`, replacing any earlier build.
+    """Save the vectors and keywords of `chunks` in `index_dir`, replacing any earlier build.
 
-    Returns the number of chunks saved. All chunks are embedded before anything is deleted, so
-    if the model fails, the earlier build is still there.
+    Returns the number of chunks saved. All chunks are embedded and the keywords are written to a
+    temporary file before anything is replaced, so if either fails, the earlier build is still
+    there. Both parts store the same `built_at`, so a half-finished build can be noticed.
     """
     if not chunks:
         raise IndexBuildError(
@@ -85,8 +89,12 @@ def build_index(
         raise IndexBuildError(f"Some passages have the same id: {', '.join(repeated)}.")
 
     vectors = embed_chunks(chunks, embedder, on_progress)
+    built_at = datetime.now(UTC).isoformat(timespec="seconds")
+    keywords = KeywordIndex.build(chunks, built_at)
 
     try:
+        new_keywords = index_dir / f"{KEYWORDS_FILE}.tmp"
+        keywords.save(new_keywords)
         client = open_client(index_dir)
         try:
             client.delete_collection(COLLECTION)
@@ -103,7 +111,7 @@ def build_index(
                 "max_tokens": MAX_TOKENS,
                 "overlap_tokens": OVERLAP_TOKENS,
                 "chunk_count": len(chunks),
-                "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
+                "built_at": built_at,
             },
         )
         batch = client.get_max_batch_size()  # Chroma limits how many items one call can add
@@ -115,6 +123,7 @@ def build_index(
                 documents=[chunk.text for chunk in part],  # shown to the user, no context line
                 metadatas=[chunk_metadata(chunk) for chunk in part],
             )
+        new_keywords.replace(index_dir / KEYWORDS_FILE)  # overwrites the earlier file
         return collection.count()
     except Exception as exc:  # disk full, folder locked by another program, ...
         raise IndexBuildError(

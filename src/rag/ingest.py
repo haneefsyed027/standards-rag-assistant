@@ -10,8 +10,8 @@ space above them, because most have the same font size as body text (ADR 0005).
 Sections are then split into chunks by `rag.chunk` (ADR 0006).
 
 Run `uv run python -m rag.ingest` to read every PDF in `data/raw/`, print a summary per file,
-and save the chunks with their vectors in `data/index/` for search (FR-3, ADR 0007). Each run
-replaces the previous one.
+and save the chunks with their vectors and keywords in `data/index/` for search (FR-3, ADR 0007,
+ADR 0008). Each run replaces the previous one.
 """
 
 import re

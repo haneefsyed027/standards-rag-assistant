@@ -1,4 +1,4 @@
-"""Tests for rag.index (FR-3, ADR 0007).
+"""Tests for rag.index (FR-3, ADR 0007, ADR 0008).
 
 They use a real Chroma database in a temporary folder (local, no network) and `FakeEmbedder`, so
 no model is downloaded.
@@ -16,6 +16,7 @@ from rag.index import (
     embed_chunks,
     open_client,
 )
+from rag.keyword import KEYWORDS_FILE, KeywordIndex
 from rag.llm.base import EmbeddingError
 
 
@@ -162,3 +163,51 @@ def test_save_failure_gives_plain_message_and_keeps_the_cause(tmp_path, fake_emb
     with pytest.raises(IndexBuildError, match="Close any other program") as info:
         build_index([make_chunk(0)], fake_embedder, tmp_path)
     assert info.value.__cause__ is cause
+
+
+# Keywords, built in the same step (ADR 0008)
+
+
+def test_keywords_and_vectors_come_from_the_same_build(tmp_path, fake_embedder):
+    chunks = [make_chunk(0), make_chunk(1), make_chunk(0, chapter=9, section="9.2")]
+    build_index(chunks, fake_embedder, tmp_path)
+
+    keywords = KeywordIndex.load(tmp_path)
+    assert set(keywords.chunk_ids) == set(stored(tmp_path))
+    collection = open_client(tmp_path).get_collection(COLLECTION)
+    assert keywords.built_at == collection.metadata["built_at"]
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_smaller_rebuild_removes_old_keywords(tmp_path, fake_embedder):
+    build_index([make_chunk(n) for n in range(4)], fake_embedder, tmp_path)
+    build_index([make_chunk(0, text="Replaced")], fake_embedder, tmp_path)
+
+    keywords = KeywordIndex.load(tmp_path)
+    assert keywords.chunk_ids == ["c4-0000"]
+    assert keywords.search("passage") == []
+
+
+def test_if_embedding_fails_the_earlier_keywords_are_kept(tmp_path, fake_embedder):
+    build_index([make_chunk(n) for n in range(3)], fake_embedder, tmp_path)
+    fake_embedder.fail = True
+
+    with pytest.raises(EmbeddingError):
+        build_index([make_chunk(0)], fake_embedder, tmp_path)
+
+    assert len(KeywordIndex.load(tmp_path).chunk_ids) == 3
+
+
+def test_if_saving_keywords_fails_the_earlier_build_is_kept(tmp_path, fake_embedder, monkeypatch):
+    build_index([make_chunk(n) for n in range(3)], fake_embedder, tmp_path)
+    before = (tmp_path / KEYWORDS_FILE).read_bytes()
+
+    def fail(self, path):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(KeywordIndex, "save", fail)
+    with pytest.raises(IndexBuildError, match="free disk space"):
+        build_index([make_chunk(0)], fake_embedder, tmp_path)
+
+    assert len(stored(tmp_path)) == 3
+    assert (tmp_path / KEYWORDS_FILE).read_bytes() == before
