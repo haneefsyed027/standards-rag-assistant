@@ -49,7 +49,7 @@ The system has two paths. Indexing runs once each time the PDFs change. Answerin
 
 **Answering.** A question arrives from the web UI or `POST /ask`. If it names a chapter ("in Chapter 4") or the UI filter is set, search is limited to that chapter (FR-10). The question is searched in both indexes and the two result lists are merged (hybrid retrieval). The top chunks are grouped by chapter and ordered as described in Answer design (FR-15). The prompt tells the model to answer only from those chunks, cite each claim as \[Chapter 4, Section 4.3.2, Page 4-12\], and reply "Not found in IRIG 106" when they don't contain the answer (FR-5, FR-6). The answer streams back to the UI word by word (UI-2).
 
-**Startup.** On start, the app checks for an index. If the PDFs are present but no index exists, it builds one; if the PDFs are missing, it shows a plain message with the download link, and `/health` reports not ready (FR-3, FR-8, NFR-10).
+**Startup.** On start, the app checks that the Chroma and keyword parts are both there, come from the same build and were made with the current embedding model. If not, and the PDFs are present, it builds them in a background thread (about 4 minutes); if the PDFs are missing, it shows a plain message with the download link. Until the data is ready, `/health` and `/ask` return 503 with the state, a plain message and the progress. A lock allows only one build at a time (FR-3, FR-8, NFR-10, ADR 0009).
 
 **Evaluation.** The harness sends every test question through the same path and scores retrieval and answers, so each change can be compared with the last run.
 
@@ -183,6 +183,7 @@ standards-rag-assistant/
     answer.py            grouping, ordering, not-found   FR-15, FR-6
     llm/                 LLM and Embedder interfaces,    FR-12
                          gemini.py, embed.py (fastembed)
+    startup.py           build on startup, app status    FR-3, FR-8
     api.py               /health, /ask, /ask/stream      FR-4, FR-8
     eval.py              runs the question set           FR-9
   web/                   React + TypeScript app          FR-11, UI-1..9

@@ -6,6 +6,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- The app now prepares the standard for search by itself when it starts, if the PDFs are in
+  `data/raw/` (FR-3). This takes about 4 minutes the first time; the app keeps responding and shows
+  its progress. If the PDFs are missing, it says where to download them. If an earlier run was
+  interrupted, it is done again at the next start. See ADR 0009.
+- Only one build can run at a time. `uv run python -m rag.ingest` says so if another is running.
 - `uv run python -m rag.ingest` now also saves the keywords of every passage, in the same step, so
   exact terms such as `0xEB25`, `4.3.2` or `Format 1` can be found (FR-3). This adds less than a
   second. Nothing new to install. Run the command again to add the keywords to an earlier build.
@@ -43,6 +48,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `CLAUDE.md` working rules, this changelog, and Architecture Decision Records in `docs/decisions/`.
 
 ### Changed
+- `GET /health` returns `ready`, `preparing`, `pdfs_missing` or `failed` with a plain message, and
+  status code 503 until questions can be answered (FR-8). Before, it always returned
+  `{"status": "ok"}`. `POST /ask` returns the same 503 until then.
+- Error messages name the command to run and avoid technical terms (NFR-10).
 - The ingest summary counts appendix titles separately, e.g. `25 sections, 2 appendices`. Before,
   they were included in the number of sections.
 - `data/index/`, where the search index will be stored, is now ignored by Git.

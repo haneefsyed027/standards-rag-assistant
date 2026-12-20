@@ -31,9 +31,12 @@ notebooks/     experiments
 ## Getting started
 ```bash
 uv sync
-uv run uvicorn rag.api:app --reload
-uv run pytest
+uv run uvicorn rag.api:app
 ```
+
+Put the PDFs in `data/raw/` first (see [Data](#data)). The first start prepares them for search, which takes about 4 minutes. Open <http://127.0.0.1:8000/health> to see the progress; it says `ready` when done.
+
+If you add or change PDFs later, prepare them again with `uv run python -m rag.ingest`. Run the tests with `uv run pytest`.
 
 ## Data
 Uses only the public IRIG 106-24R1 telemetry standard (Range Commanders Council, Distribution A: approved for public release). Source PDFs are not committed to this repository.

@@ -8,6 +8,9 @@ from pathlib import Path
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# The one command that prepares the PDFs for search (FR-3). Messages tell the user to run it.
+REBUILD_COMMAND = "uv run python -m rag.ingest"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

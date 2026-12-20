@@ -13,6 +13,7 @@ os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 from fastembed import TextEmbedding  # must come after the setting above
 
+from rag.config import REBUILD_COMMAND
 from rag.llm.base import Embedder, EmbeddingError
 
 # Some models were trained to see questions with a prefix, and the passages they search without
@@ -35,15 +36,15 @@ class FastEmbedEmbedder(Embedder):
         supported = {m["model"].lower() for m in model_class.list_supported_models()}
         if model.lower() not in supported:
             raise EmbeddingError(
-                f"The embedding model '{model}' is not one this app can run. Set EMBEDDING_MODEL "
+                f"The search model '{model}' is not one this app can run. Set EMBEDDING_MODEL "
                 "in your .env file to a supported model, such as BAAI/bge-small-en-v1.5."
             )
         try:
             self._model = model_class(model_name=model, cache_dir=str(cache_dir))
         except Exception as exc:  # no network, disk full, damaged download, ...
             raise EmbeddingError(
-                f"Could not download the embedding model '{model}'. Check your internet "
-                "connection, then run this command again."
+                "Could not download the search model the first time. Check your internet "
+                f"connection, then run {REBUILD_COMMAND}."
             ) from exc
         self.model = model
         self.dimension = self._model.embedding_size
@@ -55,8 +56,8 @@ class FastEmbedEmbedder(Embedder):
             return [vector.tolist() for vector in self._model.embed(texts)]
         except Exception as exc:
             raise EmbeddingError(
-                "The embedding model stopped with an error. Run this command again; if it "
-                "fails again, delete the data/models folder so the model is downloaded fresh."
+                f"The search model stopped with an error. Run {REBUILD_COMMAND}; if it fails "
+                "again, delete the data/models folder so the model is downloaded fresh."
             ) from exc
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:

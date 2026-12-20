@@ -98,7 +98,7 @@ def test_download_failure_gives_plain_message_and_keeps_the_cause():
 def test_failure_while_embedding_gives_plain_message():
     embedder = make_embedder()
     embedder._model.embed_error = RuntimeError("onnxruntime: bad node 17")
-    with pytest.raises(EmbeddingError, match="Run this command again") as info:
+    with pytest.raises(EmbeddingError, match="Run uv run python -m rag.ingest") as info:
         embedder.embed_documents(["text"])
     assert "onnxruntime" not in str(info.value)
 

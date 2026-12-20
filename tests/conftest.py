@@ -30,7 +30,7 @@ class FakeEmbedder(Embedder):
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         if self.fail:
-            raise EmbeddingError("The embedding model stopped with an error.")
+            raise EmbeddingError("The search model stopped with an error.")
         self.batches.append(len(texts))
         return [self._vector(text) for text in texts]
 
@@ -40,7 +40,8 @@ class FakeEmbedder(Embedder):
 
 @pytest.fixture(autouse=True)
 def keep_data_out_of_the_repo(tmp_path, monkeypatch):
-    """Point the index and model folders at a temporary folder, so tests never touch data/."""
+    """Point every data folder at a temporary folder, so tests never touch or build from data/."""
+    monkeypatch.setenv("RAW_DIR", str(tmp_path / "raw"))
     monkeypatch.setenv("INDEX_DIR", str(tmp_path / "index"))
     monkeypatch.setenv("EMBEDDING_CACHE_DIR", str(tmp_path / "models"))
 
