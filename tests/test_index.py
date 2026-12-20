@@ -4,6 +4,8 @@ They use a real Chroma database in a temporary folder (local, no network) and `F
 no model is downloaded.
 """
 
+import json
+
 import pytest
 
 from rag import index
@@ -12,6 +14,7 @@ from rag.index import (
     COLLECTION,
     IndexBuildError,
     build_index,
+    check_search_data,
     chunk_metadata,
     embed_chunks,
     open_client,
@@ -211,3 +214,62 @@ def test_if_saving_keywords_fails_the_earlier_build_is_kept(tmp_path, fake_embed
 
     assert len(stored(tmp_path)) == 3
     assert (tmp_path / KEYWORDS_FILE).read_bytes() == before
+
+
+# Is the saved data ready to search? (FR-8, ADR 0009)
+
+MODEL = "fake/embedder"
+
+
+def edit_keywords(index_dir, **changes):
+    path = index_dir / KEYWORDS_FILE
+    data = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps({**data, **changes}), encoding="utf-8")
+
+
+def test_a_complete_build_is_ready_and_returned_opened(tmp_path, fake_embedder):
+    build_index([make_chunk(0), make_chunk(1)], fake_embedder, tmp_path)
+
+    data = check_search_data(tmp_path, MODEL)
+    assert data.keywords.chunk_ids == ["c4-0000", "c4-0001"]
+    assert data.collection.count() == 2
+
+
+def test_nothing_built_is_not_ready_and_creates_no_files(tmp_path):
+    assert check_search_data(tmp_path / "index", MODEL) is None
+    assert not (tmp_path / "index").exists()
+
+
+def test_damaged_keywords_are_not_ready(tmp_path, fake_embedder):
+    build_index([make_chunk(0)], fake_embedder, tmp_path)
+    (tmp_path / KEYWORDS_FILE).write_text("{ half a file")
+    assert check_search_data(tmp_path, MODEL) is None
+
+
+def test_a_missing_collection_is_not_ready(tmp_path, fake_embedder):
+    build_index([make_chunk(0)], fake_embedder, tmp_path)
+    open_client(tmp_path).delete_collection(COLLECTION)
+    assert check_search_data(tmp_path, MODEL) is None
+
+
+def test_parts_from_different_builds_are_not_ready(tmp_path, fake_embedder):
+    build_index([make_chunk(0)], fake_embedder, tmp_path)
+    edit_keywords(tmp_path, built_at="2020-01-01T00:00:00+00:00")
+    assert check_search_data(tmp_path, MODEL) is None
+
+
+def test_different_numbers_of_chunks_are_not_ready(tmp_path, fake_embedder):
+    build_index([make_chunk(0), make_chunk(1)], fake_embedder, tmp_path)
+    open_client(tmp_path).get_collection(COLLECTION).delete(ids=["c4-0001"])
+    assert check_search_data(tmp_path, MODEL) is None
+
+
+def test_fewer_keywords_than_vectors_is_not_ready(tmp_path, fake_embedder):
+    build_index([make_chunk(0), make_chunk(1)], fake_embedder, tmp_path)
+    edit_keywords(tmp_path, chunk_count=1, chunk_ids=["c4-0000"], lengths=[5])
+    assert check_search_data(tmp_path, MODEL) is None
+
+
+def test_data_made_with_another_model_is_not_ready(tmp_path, fake_embedder):
+    build_index([make_chunk(0)], fake_embedder, tmp_path)
+    assert check_search_data(tmp_path, "other/model") is None

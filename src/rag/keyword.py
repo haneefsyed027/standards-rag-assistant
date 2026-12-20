@@ -18,6 +18,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from rag.chunk import Chunk
+from rag.config import REBUILD_COMMAND
 
 KEYWORDS_FILE = "keywords.json"  # sits in data/index/, beside Chroma's folder
 # Add 1 when split_words or the saved fields change, so a file made the old way is not used.
@@ -123,6 +124,6 @@ class KeywordIndex:
             return index
         except (OSError, ValueError, KeyError, TypeError) as exc:  # missing, damaged or old file
             raise KeywordIndexError(
-                "The standard is not ready to search yet. Run `uv run python -m rag.ingest` to "
-                "prepare it, then try again."
+                f"The standard is not ready to search yet. Run {REBUILD_COMMAND} to prepare it, "
+                "then try again."
             ) from exc

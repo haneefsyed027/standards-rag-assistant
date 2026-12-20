@@ -5,13 +5,17 @@ from pathlib import Path
 
 import pymupdf
 import pytest
+from filelock import FileLock
 
 from rag import ingest
+from rag.config import get_settings
 from rag.index import COLLECTION, open_client
 from rag.ingest import (
     DOWNLOAD_URL,
+    LOCK_FILE,
     IngestError,
     Page,
+    build_from_pdfs,
     clean_text,
     extract_pages,
     find_pdfs,
@@ -236,7 +240,7 @@ def test_main_when_the_embedding_model_fails_prints_plain_message_and_fails(
     use_fakes(monkeypatch, fake_embedder)
 
     assert main() == 1
-    assert capsys.readouterr().err == "The embedding model stopped with an error.\n"
+    assert capsys.readouterr().err == "The search model stopped with an error.\n"
 
 
 def test_main_without_the_tokenizer_prints_plain_message_and_fails(tmp_path, monkeypatch, capsys):
@@ -249,6 +253,54 @@ def test_main_without_the_tokenizer_prints_plain_message_and_fails(tmp_path, mon
 
     assert main() == 1
     assert capsys.readouterr().err == "Check your internet connection.\n"
+
+
+def test_main_stops_with_a_message_while_another_build_runs(
+    tmp_path, monkeypatch, capsys, fake_embedder
+):
+    make_pdf(tmp_path / "chapter04.pdf", [header(4, "4-1") + "Four"])
+    monkeypatch.setenv("RAW_DIR", str(tmp_path))
+    use_fakes(monkeypatch, fake_embedder)
+    (tmp_path / "index").mkdir()
+
+    with FileLock(tmp_path / "index" / LOCK_FILE):
+        assert main() == 1
+    assert "already being prepared" in capsys.readouterr().err
+    assert fake_embedder.batches == []
+
+    assert main() == 0  # free again
+
+
+def test_the_lock_is_released_after_a_failed_build(tmp_path, monkeypatch, fake_embedder):
+    make_pdf(tmp_path / "chapter04.pdf", [header(4, "4-1") + "Four"])
+    monkeypatch.setenv("RAW_DIR", str(tmp_path))
+    use_fakes(monkeypatch, fake_embedder)
+    fake_embedder.fail = True
+    assert main() == 1
+    fake_embedder.fail = False
+    assert main() == 0
+
+
+def test_a_data_folder_that_cannot_be_written_gives_a_plain_message(tmp_path, monkeypatch):
+    make_pdf(tmp_path / "chapter04.pdf", [header(4, "4-1") + "Four"])
+    monkeypatch.setenv("RAW_DIR", str(tmp_path))
+    (tmp_path / "index").write_text("a file where the folder should be")
+
+    with pytest.raises(IngestError, match="Could not write to the data folder"):
+        build_from_pdfs(get_settings(), print, print)
+
+
+def test_main_always_rebuilds_but_only_if_needed_does_not(tmp_path, monkeypatch, fake_embedder):
+    make_pdf(tmp_path / "chapter04.pdf", [header(4, "4-1") + "Four"])
+    monkeypatch.setenv("RAW_DIR", str(tmp_path))
+    monkeypatch.setenv("EMBEDDING_MODEL", fake_embedder.model)
+    use_fakes(monkeypatch, fake_embedder)
+    assert main() == 0
+    assert main() == 0
+    assert fake_embedder.batches == [1, 1]
+
+    build_from_pdfs(get_settings(), print, print, only_if_needed=True)
+    assert fake_embedder.batches == [1, 1]
 
 
 def test_main_without_pdfs_prints_plain_message_and_fails(tmp_path, monkeypatch, capsys):

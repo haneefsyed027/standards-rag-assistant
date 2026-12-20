@@ -6,23 +6,31 @@ Every build starts from scratch: the old chunks are replaced, never added to. A 
 position (e.g. "c4-0132"), so adding to an old build could leave chunks that no longer exist.
 """
 
+import logging
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from threading import Lock
 
 import chromadb
 from chromadb.api import ClientAPI
+from chromadb.api.models.Collection import Collection
 from chromadb.config import Settings as ChromaSettings
 from chromadb.errors import NotFoundError
 
 from rag.chunk import MAX_TOKENS, OVERLAP_TOKENS, Chunk
-from rag.keyword import KEYWORDS_FILE, KeywordIndex
+from rag.config import REBUILD_COMMAND
+from rag.keyword import KEYWORDS_FILE, KeywordIndex, KeywordIndexError
 from rag.llm.base import Embedder
 
 COLLECTION = "irig106"  # Chroma's name for the set of chunks; one per build
 CHROMA_SUBDIR = "chroma"  # Chroma's files go in data/index/chroma, beside KEYWORDS_FILE
 EMBED_BATCH = 100  # chunks embedded at a time, so progress can be shown between batches
+
+logger = logging.getLogger(__name__)
+_client_lock = Lock()  # the API answers requests in several threads; they open Chroma in turn
 
 ProgressCallback = Callable[[int, int], None]  # called with (chunks done, chunks in total)
 
@@ -35,7 +43,48 @@ def open_client(index_dir: Path) -> ClientAPI:
     """Open (or create) the Chroma database in `index_dir`."""
     # Chroma sends anonymous usage statistics unless told not to.
     settings = ChromaSettings(anonymized_telemetry=False)
-    return chromadb.PersistentClient(path=str(index_dir / CHROMA_SUBDIR), settings=settings)
+    with _client_lock:
+        return chromadb.PersistentClient(path=str(index_dir / CHROMA_SUBDIR), settings=settings)
+
+
+@dataclass(frozen=True)
+class SearchData:
+    """Both halves of one build, checked to belong together."""
+
+    keywords: KeywordIndex
+    collection: Collection
+
+
+def check_search_data(index_dir: Path, embedding_model: str) -> SearchData | None:
+    """Open the saved search data, or return None if it is not ready to search (FR-8, ADR 0009).
+
+    Ready means that both halves exist, come from the same build, have the same number of chunks,
+    and were made with `embedding_model`. It takes about 0.04 s, so call it for each question
+    instead of keeping the result: a rebuild replaces the collection, and the old one stops working.
+    """
+    try:
+        # Keywords first: opening Chroma creates its folder, so don't when nothing is built.
+        keywords = KeywordIndex.load(index_dir)
+        collection = open_client(index_dir).get_collection(COLLECTION, embedding_function=None)
+        saved = collection.metadata or {}
+        count = collection.count()
+    except KeywordIndexError as exc:
+        logger.info("Search data not ready: keywords cannot be used (%r)", exc.__cause__)
+        return None
+    except Exception:  # no collection, damaged database, being replaced right now, ...
+        logger.info("Search data not ready: Chroma cannot be used", exc_info=True)
+        return None
+
+    if keywords.built_at != saved.get("built_at"):
+        reason = "the keywords and Chroma are from different builds"
+    elif not len(keywords.chunk_ids) == saved.get("chunk_count") == count:
+        reason = "the keywords and Chroma have different numbers of chunks"
+    elif saved.get("embedding_model") != embedding_model:
+        reason = f"built with {saved.get('embedding_model')}, but the setting is {embedding_model}"
+    else:
+        return SearchData(keywords, collection)
+    logger.info("Search data not ready: %s", reason)
+    return None
 
 
 def chunk_metadata(chunk: Chunk) -> dict[str, str | int]:
@@ -81,7 +130,7 @@ def build_index(
     if not chunks:
         raise IndexBuildError(
             "No text was found in the PDFs to prepare for search. Check that data/raw holds "
-            "the IRIG 106 chapter PDFs, then run this command again."
+            f"the IRIG 106 chapter PDFs, then run {REBUILD_COMMAND}."
         )
     ids = [chunk.chunk_id for chunk in chunks]
     if repeated := sorted(chunk_id for chunk_id, n in Counter(ids).items() if n > 1):
@@ -127,6 +176,6 @@ def build_index(
         return collection.count()
     except Exception as exc:  # disk full, folder locked by another program, ...
         raise IndexBuildError(
-            f"Could not save the passages in {index_dir}. Close any other program using that "
-            "folder and check there is free disk space, then run this command again."
+            "Could not save the prepared passages. Close any other program using the data folder "
+            f"and check there is free disk space, then run {REBUILD_COMMAND}."
         ) from exc

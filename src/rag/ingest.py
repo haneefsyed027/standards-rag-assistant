@@ -19,19 +19,22 @@ import sys
 import time
 import unicodedata
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import pymupdf
+from filelock import FileLock, Timeout
 
 from rag.chunk import build_chunks
-from rag.config import get_settings
-from rag.index import IndexBuildError, build_index
+from rag.config import REBUILD_COMMAND, Settings, get_settings
+from rag.index import IndexBuildError, ProgressCallback, build_index, check_search_data
 from rag.llm.base import EmbeddingError
 from rag.llm.embed import get_embedder
 from rag.llm.tokens import TokenizerError, load_token_counter
 
 DOWNLOAD_URL = "https://www.trmc.osd.mil/wiki/x/V6H9Ew"
+LOCK_FILE = "build.lock"  # in data/index/; held while a build runs
 
 # Line 1 of every chapter page, e.g.
 # "Telemetry Standards, RCC Standard 106-24R1 Chapter 4, January 2025".
@@ -80,6 +83,10 @@ TITLE_RE = re.compile(r"CHAPTER \d+|APPENDIX \d+-[A-Z]")
 
 class IngestError(Exception):
     """Raised when the PDFs cannot be read. The message is plain language (NFR-10)."""
+
+
+# Everything that can go wrong in a build and has a message the user can act on.
+BUILD_ERRORS = (IngestError, TokenizerError, EmbeddingError, IndexBuildError)
 
 
 @dataclass(frozen=True)
@@ -315,7 +322,7 @@ def extract_pages(pdf_path: Path) -> list[Page]:
     except (pymupdf.FileDataError, RuntimeError) as exc:
         raise IngestError(
             f"Could not read {pdf_path.name}. The file may be damaged or incomplete. "
-            f"Download it again from {DOWNLOAD_URL}, replace the file, and run this command again."
+            f"Download it again from {DOWNLOAD_URL}, replace the file, then run {REBUILD_COMMAND}."
         ) from exc
 
     with doc:
@@ -350,7 +357,7 @@ def find_pdfs(raw_dir: Path) -> list[Path]:
     if not pdfs:
         raise IngestError(
             f"No IRIG 106 PDF files were found in {raw_dir}. Download the chapter PDFs from "
-            f"{DOWNLOAD_URL}, save them in {raw_dir}, and run this command again."
+            f"{DOWNLOAD_URL}, save them in {raw_dir}, then run {REBUILD_COMMAND}."
         )
     return pdfs
 
@@ -397,36 +404,71 @@ def summarize(source: str, pages: list[Page], chunk_count: int) -> str:
     return line
 
 
-def main() -> int:
-    settings = get_settings()
+def build_from_pdfs(
+    settings: Settings,
+    report: Callable[[str], None],
+    on_progress: ProgressCallback,
+    only_if_needed: bool = False,
+) -> None:
+    """Read the PDFs and save them for search. Raises one of BUILD_ERRORS if that fails.
+
+    Both the rebuild command and the app's startup use this. Only one build runs at a time, also
+    across programs. If another is running, the command stops with a message. The app passes
+    `only_if_needed`: it waits instead, then builds only if the search data is still not ready.
+    """
+    pdfs = find_pdfs(settings.raw_dir)
+    # The operating system frees this lock if the program is closed, so it cannot get stuck.
+    lock = FileLock(settings.index_dir / LOCK_FILE)
     try:
-        files = {pdf.name: extract_pages(pdf) for pdf in find_pdfs(settings.raw_dir)}
+        settings.index_dir.mkdir(parents=True, exist_ok=True)
+        lock.acquire(timeout=-1 if only_if_needed else 0)  # -1 waits as long as needed
+    except Timeout as exc:
+        raise IngestError(
+            "The standard is already being prepared. Wait for it to finish, then try again."
+        ) from exc
+    except OSError as exc:
+        raise IngestError(
+            "Could not write to the data folder. Check that you are allowed to change it and "
+            f"that there is free disk space, then run {REBUILD_COMMAND}."
+        ) from exc
+    try:
+        if only_if_needed and check_search_data(settings.index_dir, settings.embedding_model):
+            return  # the build we waited for did the work
+        files = {pdf.name: extract_pages(pdf) for pdf in pdfs}
         pages = [page for file_pages in files.values() for page in file_pages]
         count_tokens = load_token_counter(settings.embedding_model)
         chunks = build_chunks(build_sections(pages), count_tokens)
-    except (IngestError, TokenizerError) as exc:
-        print(exc, file=sys.stderr)
-        return 1
-    chunk_counts = Counter(chunk.source for chunk in chunks)
-    for source, file_pages in files.items():
-        print(summarize(source, file_pages, chunk_counts[source]))
+        chunk_counts = Counter(chunk.source for chunk in chunks)
+        for source, file_pages in files.items():
+            report(summarize(source, file_pages, chunk_counts[source]))
 
-    print(f"Preparing {len(chunks)} passages for search. This takes a few minutes.", flush=True)
-    start = time.perf_counter()
-    try:
+        report(f"Preparing {len(chunks)} passages for search. This takes a few minutes.")
+        start = time.perf_counter()
         embedder = get_embedder(settings.embedding_model, settings.embedding_cache_dir)
-        saved = build_index(chunks, embedder, settings.index_dir, on_progress=print_progress)
-    except (EmbeddingError, IndexBuildError) as exc:
+        saved = build_index(chunks, embedder, settings.index_dir, on_progress)
+        seconds = round(time.perf_counter() - start)
+        report(f"Ready to search: {saved} passages saved in {settings.index_dir} ({seconds} s).")
+    finally:
+        lock.release()
+
+
+def main() -> int:
+    try:
+        build_from_pdfs(get_settings(), print_line, print_progress)
+    except BUILD_ERRORS as exc:
         print(exc, file=sys.stderr)
         return 1
-    seconds = round(time.perf_counter() - start)
-    print(f"Ready to search: {saved} passages saved in {settings.index_dir} ({seconds} s).")
     return 0
+
+
+def print_line(line: str) -> None:
+    """Print a line at once, so it shows before the slow step that follows."""
+    print(line, flush=True)
 
 
 def print_progress(done: int, total: int) -> None:
     """Show how far the slow step has got, e.g. "  300 of 789 passages"."""
-    print(f"  {done} of {total} passages", flush=True)
+    print_line(f"  {done} of {total} passages")
 
 
 if __name__ == "__main__":
