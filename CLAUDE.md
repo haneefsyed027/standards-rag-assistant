@@ -58,7 +58,5 @@ uv run python -m rag.eval                # run the evaluation set
   and reference the results file in the ADR or CHANGELOG.
 
 ## Study notes (author's private notes repo)
-If the folder `../rag-study-notes` exists, after finishing a module add or update
-`../rag-study-notes/modules/<module>.md` using the template in that repo:
-what it does, how it works, concepts, why this way, and three "explain it yourself"
-questions (leave the answers blank for the author). Do not copy these notes into this repo.
+Do not write study notes. The author writes them himself in `../rag-study-notes`;
+do not read, create or change anything there, and do not copy these notes into this repo.

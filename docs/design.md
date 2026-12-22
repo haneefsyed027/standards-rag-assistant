@@ -138,13 +138,17 @@ Each choice favours widely used, well-supported tools, while keeping the cost cl
 
 Every change to chunking, retrieval or prompts is judged by one command, `uv run python -m rag.eval`, which scores the system on a fixed question set and saves the result. The before-and-after table shows exactly what each change bought.
 
-**Question set** (`eval/questions.csv`): 20 questions in week 2, 50 by week 4. Each row has the question, the expected answer, the expected section(s), and a type. The mix:
+**Question set** (`eval/questions.csv`): 20 questions in week 2, 50 by week 4. The mix, with the value used in the `type` column:
 
-- Direct lookups ("What is the maximum minor frame length?")
-- Values from tables
-- Multi-chapter questions, with the expected chapter order (tests FR-15)
-- Questions that name a chapter (tests FR-10)
-- At least 5 questions the standard does not answer (tests FR-6)
+- Direct lookups ("What is the maximum minor frame length?"): `lookup`
+- Values from tables: `table`
+- Multi-chapter questions, with the expected chapter order (tests FR-15): `multi_chapter`
+- Questions that name a chapter (tests FR-10): `names_chapter`
+- At least 5 questions the standard does not answer (tests FR-6): `unanswerable`
+
+The first 21 questions (week 2) cover Chapters 4, 9, 10 and 11 and have no unanswerable questions yet; those come with the 50-question set (task T21).
+
+Columns: `id, chapter, type, question, expected_answer, source_section, page`. The file is UTF-8 text. A field with several values separates them with `;`. Chapter, section and page can have several values: `10;11`, `10.5.1;11.2.7.2`, `10-17;11-50`. Sections and pages pair up by position, one page per section. For a multi-chapter question the chapters are listed in the expected answer order. Pages are printed page labels kept as text (`4-7`, `A-1`), and sections are text too (`4.6`, `Appendix 10-A`). Questions refer to section and page, not chunk IDs, which change with the chunk settings (ADR 0006). An unanswerable question leaves expected_answer, source_section and page empty. `rag/eval.py` reads and checks the file. A test checks that every section and page is found in the built search data, when it has been built.
 
 **Metrics and targets** (from the requirements):
 
