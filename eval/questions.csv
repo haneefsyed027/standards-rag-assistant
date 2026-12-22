@@ -103,7 +103,7 @@ c. To be highly unified and not a loose grouping of vendor formats.",9.6.1,9-173
 vendor-neutral way. The IHAL was reviewed and adopted into IRIG 106 to serve the purpose 
 originally intended for the Airborne Hardware Attributes (H) group described in Subsection 
 9.5.12, which has never been implemented.",9.7,9-177
-18,10;11,multi_chapter,what is absolute time,"hypothetical time that either runs at the same rate for all the observers in the 
+18,10;11,lookup,what is absolute time,"hypothetical time that either runs at the same rate for all the observers in the 
 universe or the rate of time each observer can be scaled to by multiplying the observer’s 
 rate by a constant.",Appendix 10-A;Appendix 11-A,A-1;A-1
 19,11,lookup,"what does Intra-Packet Time Stamp in Fibre Channel Data Packets, Format 1  indicate?","These 8 bytes indicate the time tag of the Fibre Channel 

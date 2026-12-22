@@ -1,10 +1,12 @@
-"""Tests for rag.eval: reading and checking the evaluation set (FR-9, NFR-1).
+"""Tests for rag.eval: the evaluation set and retrieval scoring (FR-9, NFR-1).
 
-Most tests use small made-up CSV files. The last group checks the real eval/questions.csv, and one
+Most tests use small made-up CSV files and made-up search results. The last group checks the real eval/questions.csv, and one
 test compares it with the built search data when that exists (it is skipped otherwise).
 """
 
+import json
 import re
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -15,10 +17,22 @@ from rag.eval import (
     QUESTIONS_FILE,
     EvalQuestion,
     EvalSetError,
+    QuestionScore,
+    build_results,
+    first_rank,
+    format_table,
+    hit_rate,
     load_questions,
+    main,
+    mean_reciprocal_rank,
+    question_rank,
+    save_results,
+    score_method,
+    section_matches,
     split_multi,
 )
 from rag.index import check_search_data
+from rag.retrieve import SearchResult
 
 HEADER = ",".join(COLUMNS)
 GOOD_ROW = '1,4,lookup,What is X?,"X is\nthe thing.",4.3.2,4-7'
@@ -152,6 +166,9 @@ def test_eval_set_multi_value_rows(questions):
     assert questions[18].sections == ("Appendix 10-A", "Appendix 11-A")
     assert questions[18].pages == ("A-1", "A-1")
     assert questions[18].question == "what is absolute time"
+    # Either appendix answers it, so it is a lookup, not a multi_chapter question (ADR 0010).
+    assert questions[18].type == "lookup"
+    assert questions[11].type == "multi_chapter"
 
 
 def test_eval_set_sections_exist_in_the_built_search_data(questions):
@@ -175,3 +192,177 @@ def test_eval_set_sections_exist_in_the_built_search_data(questions):
         if (section, page) not in built
     ]
     assert missing == []
+
+
+# Scoring retrieval: small made-up results, no built data needed (ADR 0010)
+
+
+def result(section: str | None, chapter: int = 4, n: int = 0, page: str = "4-1") -> SearchResult:
+    return SearchResult(f"c{chapter}-{n:04d}", chapter, section, None, page, "text", 0.5)
+
+
+def question(sections, chapters=(4,), type="lookup", id=1) -> EvalQuestion:
+    return EvalQuestion(
+        id, tuple(chapters), type, "Q?", "A.", tuple(sections), ("4-1",) * len(sections)
+    )
+
+
+ALL = (4, 10, 11)
+
+
+@pytest.mark.parametrize(
+    ("section", "chapter", "expected", "chapters", "matches"),
+    [
+        ("4.3.2", 4, "4.3.2", ALL, True),  # the same section
+        ("4.3.2.1", 4, "4.3.2", ALL, True),  # a subsection
+        ("4.3.2.1.5", 4, "4.3.2", ALL, True),  # deeper still
+        ("4.3.20", 4, "4.3.2", ALL, False),  # another section starting with the same digits
+        ("4.3", 4, "4.3.2", ALL, False),  # the parent is too broad
+        ("4.3.2", 4, "4.3.2", (10,), False),  # not one of the question's chapters
+        (None, 4, "4.3.2", ALL, False),  # text before the first heading
+        ("Appendix 10-B", 10, "Appendix 10-B", ALL, True),
+        ("B.1", 10, "Appendix 10-B", ALL, True),  # inside the appendix
+        ("B.1.2", 10, "Appendix 10-B", ALL, True),
+        ("B.1", 11, "Appendix 10-B", ALL, False),  # Chapter 11's B.1 is in Appendix 11-B
+        ("A.1", 10, "Appendix 10-B", ALL, False),  # another appendix of the same chapter
+        ("B.1", 10, "B.1", ALL, True),  # an appendix subsection expected by its own number
+    ],
+)
+def test_section_matches(section, chapter, expected, chapters, matches):
+    assert section_matches(result(section, chapter), expected, chapters) is matches
+
+
+def test_section_matches_appendix_subsection_by_its_chapter():
+    # Chapter 10 "B.1" is inside "Appendix 10-B", and only when 10 is one of the chapters.
+    assert section_matches(result("B.1", chapter=10), "Appendix 10-B", (10,))
+    assert not section_matches(result("B.1", chapter=10), "Appendix 10-B", (11,))
+
+
+def test_first_rank_counts_from_one_and_finds_the_first_match():
+    results = [result("4.1"), result("4.3.2.1"), result("4.3.2")]
+    assert first_rank(results, "4.3.2", (4,)) == 2
+    assert first_rank(results, "4.9", (4,)) is None
+    assert first_rank([], "4.3.2", (4,)) is None
+
+
+def test_question_rank_lookup_needs_any_section():
+    results = [result("10.1", 10), result("Appendix 11-A", 11), result("A.3", 10)]
+    q = question(["Appendix 10-A", "Appendix 11-A"], chapters=(10, 11))
+    assert question_rank(q, results) == (2, [3, 2])
+
+
+def test_question_rank_multi_chapter_needs_every_section():
+    results = [result("10.5.1", 10), result("10.2", 10), result("11.2.7.2", 11)]
+    q = question(["10.5.1", "11.2.7.2"], chapters=(10, 11), type="multi_chapter")
+    assert question_rank(q, results) == (3, [1, 3])  # answered once the last one appears
+
+
+def test_question_rank_multi_chapter_with_a_section_missing_is_not_found():
+    q = question(["10.5.1", "11.2.7.2"], chapters=(10, 11), type="multi_chapter")
+    assert question_rank(q, [result("10.5.1", 10)]) == (None, [1, None])
+
+
+def test_hit_rate():
+    assert hit_rate([1, 5, 6, None]) == 0.5
+    assert hit_rate([1, 2], at=1) == 0.5
+    assert hit_rate([]) == 0.0
+
+
+def test_mean_reciprocal_rank():
+    assert mean_reciprocal_rank([1, 2, 4, None]) == pytest.approx((1 + 0.5 + 0.25 + 0) / 4)
+    assert mean_reciprocal_rank([None]) == 0.0
+    assert mean_reciprocal_rank([]) == 0.0
+
+
+def test_score_method_skips_unanswerable_and_keeps_the_top_five():
+    questions = [
+        question(["4.3.2"], id=1),
+        EvalQuestion(2, (4,), "unanswerable", "Q?", "", (), ()),
+    ]
+    found = [result("4.1", n=n) for n in range(7)] + [result("4.3.2", n=7)]
+    asked = []
+
+    def search(text):
+        asked.append(text)
+        return found
+
+    scores = score_method(questions, search)
+    assert len(asked) == 1  # the unanswerable question is not searched
+    assert [(s.question.id, s.rank, s.section_ranks) for s in scores] == [(1, 8, [8])]
+    assert scores[0].top == found[:5]
+
+
+WHEN = datetime(2026, 12, 22, 14, 30, 5)
+SETTINGS = {"embedding_model": "fake/embedder", "k": 20, "hit_at": 5}
+
+
+def sample_results() -> dict:
+    q = question(["4.3.2"], id=7)
+    scores = {
+        "vector": [QuestionScore(q, 2, [2], [result("4.1"), result("4.3.2", n=1, page="4-7")])],
+        "keyword": [QuestionScore(q, None, [None], [result("4.1")])],
+    }
+    return build_results(scores, SETTINGS, WHEN)
+
+
+def test_build_results_has_summary_and_a_row_per_question():
+    results = sample_results()
+    assert results["date"] == "2026-12-22T14:30:05"
+    assert results["settings"] == SETTINGS
+    assert results["summary"] == {
+        "vector": {"questions": 1, "hits": 1, "hit_rate": 1.0, "mrr": 0.5},
+        "keyword": {"questions": 1, "hits": 0, "hit_rate": 0.0, "mrr": 0.0},
+    }
+    (row,) = results["questions"]
+    assert row["id"] == 7
+    assert row["sections"] == ["4.3.2"]
+    assert row["vector"]["rank"] == 2
+    assert row["vector"]["top5"][1] == {
+        "chunk_id": "c4-0001",
+        "chapter": 4,
+        "section": "4.3.2",
+        "page_label": "4-7",
+        "score": 0.5,
+    }
+    assert row["keyword"]["rank"] is None
+
+
+def test_save_results_writes_a_dated_file_without_passage_text(tmp_path):
+    path = save_results(sample_results(), tmp_path / "results", WHEN)
+
+    assert path.name == "retrieval-2026-12-22-1430.json"
+    content = path.read_text(encoding="utf-8")
+    assert json.loads(content) == sample_results()
+    assert '"text"' not in content  # passages are never saved
+    # One result per line, so a diff shows which result changed.
+    assert (
+        '{"chunk_id": "c4-0001", "chapter": 4, "section": "4.3.2", "page_label": "4-7", ' in content
+    )
+
+
+def test_format_table_shows_scores_and_misses():
+    table = format_table(sample_results())
+    assert "vector   1/1  100%     0.50" in table
+    assert "keyword  0/1  0%       0.00" in table
+    assert "keyword  Q7" in table
+    assert "vector   none" in table
+
+
+def test_main_says_what_to_run_when_nothing_is_built(tmp_path, capsys):
+    # conftest points INDEX_DIR at an empty temporary folder.
+    code = main(results_dir=tmp_path / "results")
+
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "not ready to search yet" in out
+    assert "uv run python -m rag.ingest" in out
+    assert "Traceback" not in out
+    assert not (tmp_path / "results").exists()
+
+
+def test_main_reports_a_broken_eval_set_plainly(tmp_path, monkeypatch, capsys):
+    path = write_csv(tmp_path, "1,4,guess,Q?,A.,4.3.2,4-7")
+    monkeypatch.setattr("rag.eval.load_questions", lambda: load_questions(path))
+
+    assert main(results_dir=tmp_path / "results") == 1
+    assert "question row 1: type must be one of" in capsys.readouterr().out
