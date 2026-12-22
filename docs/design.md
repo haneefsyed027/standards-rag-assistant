@@ -163,7 +163,9 @@ Columns: `id, chapter, type, question, expected_answer, source_section, page`. T
 | Chapter order | Multi-chapter answers follow the FR-15 rule | Tracked, used to tune margin m | FR-15 |
 | Latency | Time to full answer on a laptop | Under 10 s | NFR-5 |
 
-Results go to `eval/results/<date>-<change>.json`, and the README keeps a table of each run: what changed and what moved.
+**Retrieval scoring** (ADR 0010). Vector and keyword search are scored separately, and later the hybrid search, each over its top 20 results. A result matches an expected section when it has the same section or a subsection of it (`4.3.2.1` for `4.3.2`, never the parent `4.3`). Inside an appendix, `B.1` in Chapter 10 belongs to `Appendix 10-B`. The result must also come from one of the question's chapters. A `multi_chapter` question needs all its sections, and its rank is where the last one appears. Other questions need any one of their sections. Unanswerable questions are left out of hit rate and MRR.
+
+Results go to `eval/results/retrieval-<date>-<time>.json`. Each file holds the settings read from the build, the totals for each method, and for each question its rank and its top 5 (chunk id, chapter, section, page label, score, never the text). The files are committed, so two runs can be compared question by question. The README keeps a table of each run: what changed and what moved.
 
 ## Repo structure and working rules
 

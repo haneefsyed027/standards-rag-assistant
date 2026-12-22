@@ -6,10 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `uv run python -m rag.eval` now scores how well search finds the expected sections for each
+  question, with vector search and keyword search scored separately. It shows the hit rate in the
+  top 5 and MRR in a short table, and saves each question's ranks and top 5 to a dated file in
+  `eval/results/`, so later changes can be compared question by question (FR-9, NFR-1). First run
+  ([results](eval/results/retrieval-2026-12-22-2107.json)): vector 20/21 in the top 5 (MRR 0.86),
+  keyword 19/21 (MRR 0.81). If the standard has not been prepared yet, it says what to run.
+  See ADR 0010.
 - The evaluation set in `eval/questions.csv` now has 21 questions about Chapters 4, 9, 10 and 11,
   each with its type, the expected answer, and the expected section(s) and printed page(s), so
   search results and citations can be scored (FR-9, NFR-1, NFR-2, NFR-3). If a row is filled in
-  wrongly, the evaluation says which row and what to fix. Scoring comes in a later version.
+  wrongly, the evaluation says which row and what to fix.
 - The app now prepares the standard for search by itself when it starts, if the PDFs are in
   `data/raw/` (FR-3). This takes about 4 minutes the first time; the app keeps responding and shows
   its progress. If the PDFs are missing, it says where to download them. If an earlier run was

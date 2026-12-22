@@ -1,0 +1,619 @@
+{
+  "date": "2026-12-22T21:07:10+05:30",
+  "settings": {"embedding_model": "BAAI/bge-small-en-v1.5", "max_tokens": 500, "overlap_tokens": 50, "chunk_count": 789, "built_at": "2026-12-19T10:42:31+00:00", "k": 20, "hit_at": 5},
+  "summary": {
+    "vector": {"questions": 21, "hits": 20, "hit_rate": 0.9524, "mrr": 0.8631},
+    "keyword": {"questions": 21, "hits": 19, "hit_rate": 0.9048, "mrr": 0.8098}
+  },
+  "questions": [
+    {
+      "id": 1,
+      "type": "lookup",
+      "chapters": [4],
+      "sections": ["4.3.2"],
+      "pages": ["4-7"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c4-0015", "chapter": 4, "section": "4.3.2", "page_label": "4-7", "score": 0.8332},
+          {"chunk_id": "c4-0014", "chapter": 4, "section": "4.3.2", "page_label": "4-7", "score": 0.785},
+          {"chunk_id": "c4-0042", "chapter": 4, "section": "A.4", "page_label": "A-7", "score": 0.7672},
+          {"chunk_id": "c4-0039", "chapter": 4, "section": "A.4", "page_label": "A-4", "score": 0.7648},
+          {"chunk_id": "c4-0041", "chapter": 4, "section": "A.4", "page_label": "A-6", "score": 0.7615}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c4-0015", "chapter": 4, "section": "4.3.2", "page_label": "4-7", "score": 19.628},
+          {"chunk_id": "c4-0039", "chapter": 4, "section": "A.4", "page_label": "A-4", "score": 18.2039},
+          {"chunk_id": "c4-0022", "chapter": 4, "section": "4.6", "page_label": "4-9", "score": 13.4234},
+          {"chunk_id": "c4-0013", "chapter": 4, "section": "4.3.2", "page_label": "4-6", "score": 13.3213},
+          {"chunk_id": "c11-0025", "chapter": 11, "section": "11.2.2.2", "page_label": "11-13", "score": 13.0744}
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "lookup",
+      "chapters": [4],
+      "sections": ["4.3.3"],
+      "pages": ["4-8"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c4-0017", "chapter": 4, "section": "4.3.3", "page_label": "4-8", "score": 0.7892},
+          {"chunk_id": "c4-0014", "chapter": 4, "section": "4.3.2", "page_label": "4-7", "score": 0.7484},
+          {"chunk_id": "c4-0015", "chapter": 4, "section": "4.3.2", "page_label": "4-7", "score": 0.7427},
+          {"chunk_id": "c4-0013", "chapter": 4, "section": "4.3.2", "page_label": "4-6", "score": 0.7374},
+          {"chunk_id": "c9-0121", "chapter": 9, "section": "9.5.6", "page_label": "9-99", "score": 0.7308}
+        ]
+      },
+      "keyword": {
+        "rank": 2,
+        "section_ranks": [2],
+        "top5": [
+          {"chunk_id": "c9-0121", "chapter": 9, "section": "9.5.6", "page_label": "9-99", "score": 17.0649},
+          {"chunk_id": "c4-0017", "chapter": 4, "section": "4.3.3", "page_label": "4-8", "score": 16.2275},
+          {"chunk_id": "c4-0015", "chapter": 4, "section": "4.3.2", "page_label": "4-7", "score": 14.2042},
+          {"chunk_id": "c9-0112", "chapter": 9, "section": "9.5.6", "page_label": "9-92", "score": 13.8312},
+          {"chunk_id": "c4-0014", "chapter": 4, "section": "4.3.2", "page_label": "4-7", "score": 12.8095}
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "lookup",
+      "chapters": [4],
+      "sections": ["4.4.1"],
+      "pages": ["4-9"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c4-0019", "chapter": 4, "section": "4.4.1", "page_label": "4-9", "score": 0.7831},
+          {"chunk_id": "c11-0160", "chapter": 11, "section": "11.2.15.1", "page_label": "11-97", "score": 0.7361},
+          {"chunk_id": "c4-0022", "chapter": 4, "section": "4.6", "page_label": "4-9", "score": 0.7274},
+          {"chunk_id": "c11-0187", "chapter": 11, "section": "11.2.18.1", "page_label": "11-112", "score": 0.7258},
+          {"chunk_id": "c9-0114", "chapter": 9, "section": "9.5.6", "page_label": "9-93", "score": 0.7246}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c4-0019", "chapter": 4, "section": "4.4.1", "page_label": "4-9", "score": 11.3518},
+          {"chunk_id": "c9-0129", "chapter": 9, "section": "9.5.6", "page_label": "9-106", "score": 8.5857},
+          {"chunk_id": "c11-0160", "chapter": 11, "section": "11.2.15.1", "page_label": "11-97", "score": 7.9638},
+          {"chunk_id": "c11-0162", "chapter": 11, "section": "11.2.15.1", "page_label": "11-98", "score": 7.7259},
+          {"chunk_id": "c9-0128", "chapter": 9, "section": "9.5.6", "page_label": "9-106", "score": 7.6292}
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "type": "lookup",
+      "chapters": [4],
+      "sections": ["4.6"],
+      "pages": ["4-9"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c4-0022", "chapter": 4, "section": "4.6", "page_label": "4-9", "score": 0.8901},
+          {"chunk_id": "c4-0023", "chapter": 4, "section": "4.6.1", "page_label": "4-9", "score": 0.809},
+          {"chunk_id": "c9-0116", "chapter": 9, "section": "9.5.6", "page_label": "9-94", "score": 0.7305},
+          {"chunk_id": "c9-0222", "chapter": 9, "section": "9.6", "page_label": "9-172", "score": 0.7305},
+          {"chunk_id": "c9-0131", "chapter": 9, "section": "9.5.6", "page_label": "9-108", "score": 0.7255}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c4-0022", "chapter": 4, "section": "4.6", "page_label": "4-9", "score": 11.2443},
+          {"chunk_id": "c4-0023", "chapter": 4, "section": "4.6.1", "page_label": "4-9", "score": 8.9613},
+          {"chunk_id": "c9-0146", "chapter": 9, "section": "9.5.7", "page_label": "9-119", "score": 5.4676},
+          {"chunk_id": "c9-0073", "chapter": 9, "section": "9.5.4", "page_label": "9-55", "score": 5.3458},
+          {"chunk_id": "c9-0139", "chapter": 9, "section": "9.5.7", "page_label": "9-113", "score": 5.3424}
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "type": "lookup",
+      "chapters": [4],
+      "sections": ["4.8"],
+      "pages": ["4-12"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c4-0029", "chapter": 4, "section": "4.8", "page_label": "4-12", "score": 0.7741},
+          {"chunk_id": "c4-0031", "chapter": 4, "section": "4.8.2", "page_label": "4-12", "score": 0.7505},
+          {"chunk_id": "c4-0021", "chapter": 4, "section": "4.5", "page_label": "4-9", "score": 0.7355},
+          {"chunk_id": "c4-0030", "chapter": 4, "section": "4.8.1", "page_label": "4-12", "score": 0.7318},
+          {"chunk_id": "c9-0317", "chapter": 9, "section": "C.2", "page_label": "C-19", "score": 0.6704}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c4-0031", "chapter": 4, "section": "4.8.2", "page_label": "4-12", "score": 7.8207},
+          {"chunk_id": "c4-0030", "chapter": 4, "section": "4.8.1", "page_label": "4-12", "score": 7.7053},
+          {"chunk_id": "c4-0021", "chapter": 4, "section": "4.5", "page_label": "4-9", "score": 7.4644},
+          {"chunk_id": "c4-0029", "chapter": 4, "section": "4.8", "page_label": "4-12", "score": 6.5168},
+          {"chunk_id": "c10-0003", "chapter": 10, "section": "10.1.1", "page_label": "10-2", "score": 6.4497}
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "type": "lookup",
+      "chapters": [4],
+      "sections": ["4.3.2"],
+      "pages": ["4-8"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c4-0016", "chapter": 4, "section": "4.3.2", "page_label": "4-8", "score": 0.7445},
+          {"chunk_id": "c11-0069", "chapter": 11, "section": "11.2.5.2", "page_label": "11-40", "score": 0.7114},
+          {"chunk_id": "c11-0070", "chapter": 11, "section": "11.2.5.2", "page_label": "11-40", "score": 0.687},
+          {"chunk_id": "c11-0067", "chapter": 11, "section": "11.2.5.2", "page_label": "11-39", "score": 0.6789},
+          {"chunk_id": "c11-0071", "chapter": 11, "section": "11.2.5.2", "page_label": "11-41", "score": 0.6773}
+        ]
+      },
+      "keyword": {
+        "rank": 14,
+        "section_ranks": [14],
+        "top5": [
+          {"chunk_id": "c9-0223", "chapter": 9, "section": "9.6", "page_label": "9-173", "score": 9.5047},
+          {"chunk_id": "c4-0010", "chapter": 4, "section": "4.3", "page_label": "4-5", "score": 8.7299},
+          {"chunk_id": "c11-0069", "chapter": 11, "section": "11.2.5.2", "page_label": "11-40", "score": 8.051},
+          {"chunk_id": "c11-0070", "chapter": 11, "section": "11.2.5.2", "page_label": "11-40", "score": 7.9472},
+          {"chunk_id": "c11-0065", "chapter": 11, "section": "11.2.5.2", "page_label": "11-38", "score": 7.5945}
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "type": "lookup",
+      "chapters": [4],
+      "sections": ["4.2.2"],
+      "pages": ["4-4"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c4-0007", "chapter": 4, "section": "4.2.2", "page_label": "4-4", "score": 0.8038},
+          {"chunk_id": "c4-0002", "chapter": 4, "section": "4.2", "page_label": "4-1", "score": 0.7664},
+          {"chunk_id": "c11-0037", "chapter": 11, "section": "11.2.2.3", "page_label": "11-22", "score": 0.7454},
+          {"chunk_id": "c4-0005", "chapter": 4, "section": "4.2.2", "page_label": "4-2", "score": 0.7394},
+          {"chunk_id": "c11-0031", "chapter": 11, "section": "11.2.2.2", "page_label": "11-17", "score": 0.7393}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c4-0007", "chapter": 4, "section": "4.2.2", "page_label": "4-4", "score": 24.6279},
+          {"chunk_id": "c4-0002", "chapter": 4, "section": "4.2", "page_label": "4-1", "score": 19.257},
+          {"chunk_id": "c4-0016", "chapter": 4, "section": "4.3.2", "page_label": "4-8", "score": 17.6505},
+          {"chunk_id": "c4-0040", "chapter": 4, "section": "A.4", "page_label": "A-5", "score": 16.1458},
+          {"chunk_id": "c4-0029", "chapter": 4, "section": "4.8", "page_label": "4-12", "score": 15.1586}
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "type": "lookup",
+      "chapters": [10],
+      "sections": ["10.3.2"],
+      "pages": ["10-5"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c10-0011", "chapter": 10, "section": "10.3.2", "page_label": "10-5", "score": 0.7571},
+          {"chunk_id": "c10-0007", "chapter": 10, "section": "10.3", "page_label": "10-3", "score": 0.715},
+          {"chunk_id": "c10-0014", "chapter": 10, "section": "10.3.5", "page_label": "10-5", "score": 0.7122},
+          {"chunk_id": "c10-0122", "chapter": 10, "section": "10.10.1", "page_label": "10-35", "score": 0.7117},
+          {"chunk_id": "c10-0121", "chapter": 10, "section": "10.10", "page_label": "10-35", "score": 0.7095}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c10-0011", "chapter": 10, "section": "10.3.2", "page_label": "10-5", "score": 20.2502},
+          {"chunk_id": "c10-0125", "chapter": 10, "section": "10.10.4", "page_label": "10-36", "score": 18.4756},
+          {"chunk_id": "c10-0044", "chapter": 10, "section": "10.4.1.2", "page_label": "10-15", "score": 14.4029},
+          {"chunk_id": "c10-0128", "chapter": 10, "section": "10.10.5.3", "page_label": "10-36", "score": 14.3634},
+          {"chunk_id": "c10-0124", "chapter": 10, "section": "10.10.3", "page_label": "10-35", "score": 13.7642}
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "lookup",
+      "chapters": [10],
+      "sections": ["10.3.9.1"],
+      "pages": ["10-7"],
+      "vector": {
+        "rank": 2,
+        "section_ranks": [2],
+        "top5": [
+          {"chunk_id": "c10-0048", "chapter": 10, "section": "10.4.3", "page_label": "10-16", "score": 0.8086},
+          {"chunk_id": "c10-0023", "chapter": 10, "section": "10.3.9.1", "page_label": "10-7", "score": 0.796},
+          {"chunk_id": "c10-0122", "chapter": 10, "section": "10.10.1", "page_label": "10-35", "score": 0.7944},
+          {"chunk_id": "c10-0022", "chapter": 10, "section": "10.3.9", "page_label": "10-7", "score": 0.7866},
+          {"chunk_id": "c10-0128", "chapter": 10, "section": "10.10.5.3", "page_label": "10-36", "score": 0.7689}
+        ]
+      },
+      "keyword": {
+        "rank": 2,
+        "section_ranks": [2],
+        "top5": [
+          {"chunk_id": "c10-0048", "chapter": 10, "section": "10.4.3", "page_label": "10-16", "score": 21.0215},
+          {"chunk_id": "c10-0023", "chapter": 10, "section": "10.3.9.1", "page_label": "10-7", "score": 18.9462},
+          {"chunk_id": "c10-0009", "chapter": 10, "section": "10.3.1", "page_label": "10-4", "score": 16.4633},
+          {"chunk_id": "c10-0122", "chapter": 10, "section": "10.10.1", "page_label": "10-35", "score": 15.5566},
+          {"chunk_id": "c10-0022", "chapter": 10, "section": "10.3.9", "page_label": "10-7", "score": 15.3122}
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "type": "lookup",
+      "chapters": [10],
+      "sections": ["10.4.2.2"],
+      "pages": ["10-16"],
+      "vector": {
+        "rank": 2,
+        "section_ranks": [2],
+        "top5": [
+          {"chunk_id": "c10-0052", "chapter": 10, "section": "10.4.3.4", "page_label": "10-17", "score": 0.8421},
+          {"chunk_id": "c10-0047", "chapter": 10, "section": "10.4.2.2", "page_label": "10-16", "score": 0.8207},
+          {"chunk_id": "c10-0048", "chapter": 10, "section": "10.4.3", "page_label": "10-16", "score": 0.7698},
+          {"chunk_id": "c10-0092", "chapter": 10, "section": "10.9.3.1", "page_label": "10-29", "score": 0.7427},
+          {"chunk_id": "c10-0122", "chapter": 10, "section": "10.10.1", "page_label": "10-35", "score": 0.7365}
+        ]
+      },
+      "keyword": {
+        "rank": 2,
+        "section_ranks": [2],
+        "top5": [
+          {"chunk_id": "c10-0052", "chapter": 10, "section": "10.4.3.4", "page_label": "10-17", "score": 23.6279},
+          {"chunk_id": "c10-0047", "chapter": 10, "section": "10.4.2.2", "page_label": "10-16", "score": 19.7061},
+          {"chunk_id": "c10-0082", "chapter": 10, "section": "10.7.7", "page_label": "10-28", "score": 10.048},
+          {"chunk_id": "c10-0092", "chapter": 10, "section": "10.9.3.1", "page_label": "10-29", "score": 9.5767},
+          {"chunk_id": "c10-0072", "chapter": 10, "section": "10.7", "page_label": "10-27", "score": 9.1722}
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "type": "multi_chapter",
+      "chapters": [10, 11],
+      "sections": ["10.5.1", "11.2.7.2"],
+      "pages": ["10-17", "11-50"],
+      "vector": {
+        "rank": 8,
+        "section_ranks": [1, 8],
+        "top5": [
+          {"chunk_id": "c10-0054", "chapter": 10, "section": "10.5.1", "page_label": "10-17", "score": 0.8226},
+          {"chunk_id": "c10-0130", "chapter": 10, "section": "10.11.1", "page_label": "10-37", "score": 0.7962},
+          {"chunk_id": "c10-0019", "chapter": 10, "section": "10.3.8.1", "page_label": "10-6", "score": 0.7712},
+          {"chunk_id": "c10-0123", "chapter": 10, "section": "10.10.2", "page_label": "10-35", "score": 0.7702},
+          {"chunk_id": "c10-0008", "chapter": 10, "section": "10.3.1", "page_label": "10-3", "score": 0.7678}
+        ]
+      },
+      "keyword": {
+        "rank": 3,
+        "section_ranks": [1, 3],
+        "top5": [
+          {"chunk_id": "c10-0054", "chapter": 10, "section": "10.5.1", "page_label": "10-17", "score": 27.9161},
+          {"chunk_id": "c10-0124", "chapter": 10, "section": "10.10.3", "page_label": "10-35", "score": 21.8844},
+          {"chunk_id": "c11-0087", "chapter": 11, "section": "11.2.7.2", "page_label": "11-50", "score": 21.4903},
+          {"chunk_id": "c10-0130", "chapter": 10, "section": "10.11.1", "page_label": "10-37", "score": 20.8189},
+          {"chunk_id": "c10-0019", "chapter": 10, "section": "10.3.8.1", "page_label": "10-6", "score": 19.4451}
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "type": "lookup",
+      "chapters": [10],
+      "sections": ["10.7.7"],
+      "pages": ["10-28"],
+      "vector": {
+        "rank": 2,
+        "section_ranks": [2],
+        "top5": [
+          {"chunk_id": "c10-0076", "chapter": 10, "section": "10.7.1.3", "page_label": "10-27", "score": 0.7541},
+          {"chunk_id": "c10-0082", "chapter": 10, "section": "10.7.7", "page_label": "10-28", "score": 0.7514},
+          {"chunk_id": "c10-0072", "chapter": 10, "section": "10.7", "page_label": "10-27", "score": 0.7366},
+          {"chunk_id": "c10-0046", "chapter": 10, "section": "10.4.2.1", "page_label": "10-16", "score": 0.7322},
+          {"chunk_id": "c10-0122", "chapter": 10, "section": "10.10.1", "page_label": "10-35", "score": 0.7319}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c10-0082", "chapter": 10, "section": "10.7.7", "page_label": "10-28", "score": 24.4299},
+          {"chunk_id": "c10-0122", "chapter": 10, "section": "10.10.1", "page_label": "10-35", "score": 16.7819},
+          {"chunk_id": "c10-0046", "chapter": 10, "section": "10.4.2.1", "page_label": "10-16", "score": 15.1792},
+          {"chunk_id": "c10-0051", "chapter": 10, "section": "10.4.3.3", "page_label": "10-17", "score": 15.1792},
+          {"chunk_id": "c10-0048", "chapter": 10, "section": "10.4.3", "page_label": "10-16", "score": 13.2172}
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "type": "lookup",
+      "chapters": [10],
+      "sections": ["10.9.1"],
+      "pages": ["10-28"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c10-0087", "chapter": 10, "section": "10.9.1", "page_label": "10-28", "score": 0.7889},
+          {"chunk_id": "c11-0116", "chapter": 11, "section": "11.2.10.1", "page_label": "11-71", "score": 0.6484},
+          {"chunk_id": "c10-0108", "chapter": 10, "section": "10.9.6", "page_label": "10-33", "score": 0.6462},
+          {"chunk_id": "c4-0036", "chapter": 4, "section": "A.2", "page_label": "A-2", "score": 0.6358},
+          {"chunk_id": "c11-0115", "chapter": 11, "section": "11.2.10.1", "page_label": "11-70", "score": 0.6329}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c10-0087", "chapter": 10, "section": "10.9.1", "page_label": "10-28", "score": 8.6811},
+          {"chunk_id": "c10-0108", "chapter": 10, "section": "10.9.6", "page_label": "10-33", "score": 8.2249},
+          {"chunk_id": "c10-0111", "chapter": 10, "section": "10.9.6.2", "page_label": "10-34", "score": 6.9308},
+          {"chunk_id": "c10-0009", "chapter": 10, "section": "10.3.1", "page_label": "10-4", "score": 6.6151},
+          {"chunk_id": "c10-0147", "chapter": 10, "section": "Appendix 10-A", "page_label": "A-1", "score": 6.606}
+        ]
+      }
+    },
+    {
+      "id": 14,
+      "type": "lookup",
+      "chapters": [10],
+      "sections": ["10.11.4.2"],
+      "pages": ["10-39"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c10-0139", "chapter": 10, "section": "10.11.4.2", "page_label": "10-39", "score": 0.8569},
+          {"chunk_id": "c10-0137", "chapter": 10, "section": "10.11.4.1", "page_label": "10-38", "score": 0.813},
+          {"chunk_id": "c10-0136", "chapter": 10, "section": "10.11.4", "page_label": "10-38", "score": 0.755},
+          {"chunk_id": "c10-0145", "chapter": 10, "section": "10.11.6", "page_label": "10-41", "score": 0.7515},
+          {"chunk_id": "c10-0146", "chapter": 10, "section": "10.11.6.1", "page_label": "10-41", "score": 0.7393}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c10-0139", "chapter": 10, "section": "10.11.4.2", "page_label": "10-39", "score": 40.1876},
+          {"chunk_id": "c10-0137", "chapter": 10, "section": "10.11.4.1", "page_label": "10-38", "score": 28.3821},
+          {"chunk_id": "c10-0140", "chapter": 10, "section": "10.11.4.2", "page_label": "10-40", "score": 24.9843},
+          {"chunk_id": "c10-0136", "chapter": 10, "section": "10.11.4", "page_label": "10-38", "score": 19.9287},
+          {"chunk_id": "c10-0010", "chapter": 10, "section": "10.3.1", "page_label": "10-5", "score": 19.3338}
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "chapters": [9],
+      "sections": ["9.5.1"],
+      "pages": ["9-5"],
+      "vector": {
+        "rank": 2,
+        "section_ranks": [2],
+        "top5": [
+          {"chunk_id": "c9-0218", "chapter": 9, "section": "9.5.12", "page_label": "9-171", "score": 0.77},
+          {"chunk_id": "c9-0013", "chapter": 9, "section": "9.5.1", "page_label": "9-5", "score": 0.7617},
+          {"chunk_id": "c9-0012", "chapter": 9, "section": "9.5", "page_label": "9-5", "score": 0.7102},
+          {"chunk_id": "c9-0016", "chapter": 9, "section": "9.5.1", "page_label": "9-7", "score": 0.7102},
+          {"chunk_id": "c9-0150", "chapter": 9, "section": "9.5.8", "page_label": "9-122", "score": 0.7053}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c9-0013", "chapter": 9, "section": "9.5.1", "page_label": "9-5", "score": 25.1143},
+          {"chunk_id": "c9-0010", "chapter": 9, "section": "9.5", "page_label": "9-4", "score": 17.1884},
+          {"chunk_id": "c9-0218", "chapter": 9, "section": "9.5.12", "page_label": "9-171", "score": 14.6985},
+          {"chunk_id": "c9-0226", "chapter": 9, "section": "9.6.2", "page_label": "9-174", "score": 12.5243},
+          {"chunk_id": "c9-0012", "chapter": 9, "section": "9.5", "page_label": "9-5", "score": 11.9146}
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "type": "lookup",
+      "chapters": [9],
+      "sections": ["9.6.1"],
+      "pages": ["9-173"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c9-0224", "chapter": 9, "section": "9.6.1", "page_label": "9-173", "score": 0.8668},
+          {"chunk_id": "c9-0223", "chapter": 9, "section": "9.6", "page_label": "9-173", "score": 0.8062},
+          {"chunk_id": "c9-0222", "chapter": 9, "section": "9.6", "page_label": "9-172", "score": 0.7487},
+          {"chunk_id": "c9-0230", "chapter": 9, "section": "9.6.3", "page_label": "9-176", "score": 0.7355},
+          {"chunk_id": "c9-0225", "chapter": 9, "section": "9.6.2", "page_label": "9-173", "score": 0.7342}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c9-0224", "chapter": 9, "section": "9.6.1", "page_label": "9-173", "score": 42.1984},
+          {"chunk_id": "c9-0223", "chapter": 9, "section": "9.6", "page_label": "9-173", "score": 34.495},
+          {"chunk_id": "c9-0222", "chapter": 9, "section": "9.6", "page_label": "9-172", "score": 23.4732},
+          {"chunk_id": "c9-0227", "chapter": 9, "section": "9.6.3", "page_label": "9-174", "score": 20.1234},
+          {"chunk_id": "c9-0225", "chapter": 9, "section": "9.6.2", "page_label": "9-173", "score": 19.834}
+        ]
+      }
+    },
+    {
+      "id": 17,
+      "type": "lookup",
+      "chapters": [9],
+      "sections": ["9.7"],
+      "pages": ["9-177"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c9-0239", "chapter": 9, "section": "9.7.4", "page_label": "9-179", "score": 0.7315},
+          {"chunk_id": "c9-0241", "chapter": 9, "section": "9.7.4.2", "page_label": "9-179", "score": 0.7104},
+          {"chunk_id": "c9-0237", "chapter": 9, "section": "9.7.3", "page_label": "9-178", "score": 0.7032},
+          {"chunk_id": "c9-0249", "chapter": 9, "section": "9.7.6.1", "page_label": "9-184", "score": 0.6916},
+          {"chunk_id": "c9-0233", "chapter": 9, "section": "9.7", "page_label": "9-177", "score": 0.691}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c9-0233", "chapter": 9, "section": "9.7", "page_label": "9-177", "score": 12.1217},
+          {"chunk_id": "c9-0224", "chapter": 9, "section": "9.6.1", "page_label": "9-173", "score": 7.9804},
+          {"chunk_id": "c9-0239", "chapter": 9, "section": "9.7.4", "page_label": "9-179", "score": 7.677},
+          {"chunk_id": "c9-0235", "chapter": 9, "section": "9.7.1", "page_label": "9-178", "score": 7.5346},
+          {"chunk_id": "c9-0003", "chapter": 9, "section": "9.3", "page_label": "9-1", "score": 7.2607}
+        ]
+      }
+    },
+    {
+      "id": 18,
+      "type": "lookup",
+      "chapters": [10, 11],
+      "sections": ["Appendix 10-A", "Appendix 11-A"],
+      "pages": ["A-1", "A-1"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [2, 1],
+        "top5": [
+          {"chunk_id": "c11-0196", "chapter": 11, "section": "Appendix 11-A", "page_label": "A-1", "score": 0.7046},
+          {"chunk_id": "c10-0147", "chapter": 10, "section": "Appendix 10-A", "page_label": "A-1", "score": 0.6774},
+          {"chunk_id": "c11-0045", "chapter": 11, "section": "11.2.3.3", "page_label": "11-26", "score": 0.6448},
+          {"chunk_id": "c10-0110", "chapter": 10, "section": "10.9.6.2", "page_label": "10-33", "score": 0.6396},
+          {"chunk_id": "c4-0009", "chapter": 4, "section": "4.2.3", "page_label": "4-5", "score": 0.6322}
+        ]
+      },
+      "keyword": {
+        "rank": 10,
+        "section_ranks": [null, 10],
+        "top5": [
+          {"chunk_id": "c11-0093", "chapter": 11, "section": "11.2.7.3", "page_label": "11-55", "score": 7.6776},
+          {"chunk_id": "c11-0142", "chapter": 11, "section": "11.2.11.3", "page_label": "11-85", "score": 6.9221},
+          {"chunk_id": "c11-0124", "chapter": 11, "section": "11.2.10.3", "page_label": "11-75", "score": 6.5675},
+          {"chunk_id": "c11-0143", "chapter": 11, "section": "11.2.11.3", "page_label": "11-85", "score": 6.5512},
+          {"chunk_id": "c11-0098", "chapter": 11, "section": "11.2.7.4", "page_label": "11-59", "score": 6.5163}
+        ]
+      }
+    },
+    {
+      "id": 19,
+      "type": "lookup",
+      "chapters": [11],
+      "sections": ["11.2.18.2"],
+      "pages": ["11-115"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c11-0191", "chapter": 11, "section": "11.2.18.2", "page_label": "11-114", "score": 0.8112},
+          {"chunk_id": "c11-0186", "chapter": 11, "section": "11.2.18.1", "page_label": "11-112", "score": 0.8072},
+          {"chunk_id": "c11-0158", "chapter": 11, "section": "11.2.15.1", "page_label": "11-95", "score": 0.8054},
+          {"chunk_id": "c11-0159", "chapter": 11, "section": "11.2.15.1", "page_label": "11-96", "score": 0.8034},
+          {"chunk_id": "c11-0192", "chapter": 11, "section": "11.2.18.2", "page_label": "11-115", "score": 0.8009}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c11-0192", "chapter": 11, "section": "11.2.18.2", "page_label": "11-115", "score": 29.3114},
+          {"chunk_id": "c11-0191", "chapter": 11, "section": "11.2.18.2", "page_label": "11-114", "score": 26.7272},
+          {"chunk_id": "c11-0152", "chapter": 11, "section": "11.2.13.2", "page_label": "11-91", "score": 26.6785},
+          {"chunk_id": "c11-0023", "chapter": 11, "section": "11.2.2.2", "page_label": "11-12", "score": 25.4977},
+          {"chunk_id": "c11-0186", "chapter": 11, "section": "11.2.18.1", "page_label": "11-112", "score": 25.4786}
+        ]
+      }
+    },
+    {
+      "id": 20,
+      "type": "lookup",
+      "chapters": [11],
+      "sections": ["11.2.17.1"],
+      "pages": ["11-109"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c11-0182", "chapter": 11, "section": "11.2.17.1", "page_label": "11-110", "score": 0.8133},
+          {"chunk_id": "c11-0180", "chapter": 11, "section": "11.2.17.1", "page_label": "11-108", "score": 0.8086},
+          {"chunk_id": "c11-0181", "chapter": 11, "section": "11.2.17.1", "page_label": "11-109", "score": 0.806},
+          {"chunk_id": "c11-0183", "chapter": 11, "section": "11.2.17.1", "page_label": "11-110", "score": 0.7678},
+          {"chunk_id": "c11-0049", "chapter": 11, "section": "11.2.4.2", "page_label": "11-28", "score": 0.7455}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c11-0181", "chapter": 11, "section": "11.2.17.1", "page_label": "11-109", "score": 23.7057},
+          {"chunk_id": "c11-0180", "chapter": 11, "section": "11.2.17.1", "page_label": "11-108", "score": 20.7424},
+          {"chunk_id": "c11-0105", "chapter": 11, "section": "11.2.8.1", "page_label": "11-64", "score": 19.8381},
+          {"chunk_id": "c11-0130", "chapter": 11, "section": "11.2.11.1", "page_label": "11-77", "score": 18.0933},
+          {"chunk_id": "c11-0182", "chapter": 11, "section": "11.2.17.1", "page_label": "11-110", "score": 18.0902}
+        ]
+      }
+    },
+    {
+      "id": 21,
+      "type": "lookup",
+      "chapters": [11],
+      "sections": ["11.2.5.2"],
+      "pages": ["11-40"],
+      "vector": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c11-0069", "chapter": 11, "section": "11.2.5.2", "page_label": "11-40", "score": 0.8071},
+          {"chunk_id": "c11-0070", "chapter": 11, "section": "11.2.5.2", "page_label": "11-40", "score": 0.8013},
+          {"chunk_id": "c11-0067", "chapter": 11, "section": "11.2.5.2", "page_label": "11-39", "score": 0.7944},
+          {"chunk_id": "c11-0074", "chapter": 11, "section": "11.2.5.2", "page_label": "11-44", "score": 0.7725},
+          {"chunk_id": "c11-0065", "chapter": 11, "section": "11.2.5.2", "page_label": "11-38", "score": 0.7702}
+        ]
+      },
+      "keyword": {
+        "rank": 1,
+        "section_ranks": [1],
+        "top5": [
+          {"chunk_id": "c11-0070", "chapter": 11, "section": "11.2.5.2", "page_label": "11-40", "score": 23.9956},
+          {"chunk_id": "c11-0069", "chapter": 11, "section": "11.2.5.2", "page_label": "11-40", "score": 20.6652},
+          {"chunk_id": "c11-0065", "chapter": 11, "section": "11.2.5.2", "page_label": "11-38", "score": 17.2549},
+          {"chunk_id": "c11-0077", "chapter": 11, "section": "11.2.5.4", "page_label": "11-45", "score": 16.6138},
+          {"chunk_id": "c11-0078", "chapter": 11, "section": "11.2.5.4", "page_label": "11-46", "score": 14.9098}
+        ]
+      }
+    }
+  ]
+}
