@@ -1,2 +1,134 @@
-id,question,expected_answer,source_section
-1,,,
+id,chapter,type,question,expected_answer,source_section,page
+1,4,lookup,How is the Major Frame length defined in Frame Structure,"Major frame length is defined as minor frame length (N 
+words or B bits) multiplied by the number of minor frames (Z) in the major frame.",4.3.2,4-7
+2,4,lookup,What are insertion rules of CRC in a minor frame,"If a CRC check word is to be used, it should be inserted at the end of each minor frame and occupy the 
+same location in each minor frame. It shall not occupy any bits from the frame sync pattern. It 
+shall occupy contiguous bits, but may cross word boundaries. The CRC check word shall always 
+be inserted msb first.",4.3.3,4-8
+3,4,lookup,what is an Frame Format Identification,"An FFI is a word that shall uniquely identify a single format. In formats where change is 
+required, the FFI shall be placed in every minor frame",4.4.1,4-9
+4,4,lookup,What is a Tagged data format,"A tagged data format is defined as a fixed frame length format having no applicable 
+subframe or major frame definitions and characterized as a stream of data words, or blocks of 
+words, with associated identifiers (tags)",4.6,4-9
+5,4,lookup,What is Asynchronous Data,"Asynchronous data is defined as an external sequential data stream (consisting of data 
+bits, associated overhead, and optional parity, all at an autonomous update rate) that is a 
+candidate for insertion into a primary or “host” PCM format. Common examples are RS-232 
+serial and IEEE-488 parallel messages.",4.8,4-12
+6,4,lookup,Explain Super commutation sampling,"Supercommutation is defined as time-division-multiplex sampling at a rate that is a multiple of the minor frame rate. Supercommutation (on a minor frame)  provides multiple samples of the same parameter in each minor frame. Supercommutation 
+on a subframe is defined as time-division-multiplex sampling at a rate that is a multiple of the subframe rate and provides multiple samples of the same parameter within a subframe. For Class I, supercommutated samples shall be evenly spaced. For Class II, supercommutated samples should be as evenly spaced as practical.",4.3.2,4-8
+7,4,lookup,What is The minimum bit rate and Maximum bit rate of Class I for a serial PCM stream,"The minimum bit rate shall be 10 bits 
+per second. Bit rates greater than 10 Mbps are Class II which makes the maximum bit rate for Class 1 is 10 Mbps",4.2.2,4-4
+8,10,lookup,What is the Minimum Functionality an onboard data recorder shall provide?,"An on-board recorder, as a minimum, shall provide the following functionality. 
+a. Data download port 
+b. Recorder control/maintenance port 
+c. External power port",10.3.2,10-5
+9,10,lookup,Which protocols are used for data streaming in a recorder over ethernet,"The network interface, such as Ethernet, can be used for data streaming over Internet 
+Protocol (IP) using either User Datagram Protocol (UDP/IP) or Transmission Control Protocol 
+(TCP/IP). This shall be controlled with the Chapter 6 PUBLISH command.",10.3.9.1,10-7
+10,10,lookup,What is the fundamental protocol for recorder communication,"The fundamental method of communicating shall be IAW the IEEE 1394b protocol.3 
+Packets sent and received shall be asynchronous transmissions. The IEEE 1394b packets shall 
+encapsulate Serial Bus Protocol (SBP)-2 formatted packets for the transport of commands and 
+data. Recorder devices are to use SCSI command set(s) and therefore SCSI commands and status 
+shall be encapsulated in SBP-2 operation request blocks (ORBs).",10.4.2.2,10-16
+11,10;11,multi_chapter,for a recording file to be IAW standard what are the minimum requirements and what does format 1 set up record define?,"a. Computer-Generated Packet(s), Format 1 setup record IAW Chapter 11 Subsection 
+11.2.7.2 as the first packets in the recording 
+b. Time data packet(s) IAW Chapter 11 Subsection 11.2.3 as the first dynamic packet after 
+the computer-generated packet, setup record 
+c. One or more data format packets IAW Section 10.6 
+
+Format 1 defines a setup record that describes the hardware, software, and data channel 
+configuration used to produce the other data packets in the file. The organization and content of a 
+Format 1 setup record is indicated in the CSDW FRMT field. 
+A single setup record may span multiple consecutive packets. When spanning multiple 
+packets, the sequence counter shall increment in the order of segmentation of the setup record, 
+n+1.",10.5.1;11.2.7.2,10-17;11-50
+12,10,lookup,"In Recorder control, the default interface with user equipment uses which protocol?","Default interface with user equipment shall utilize the following ASCII serial 
+communication protocol. 
+a. 38400 baud 
+b. One start bit 
+c. 8-bit data 
+d. No parity 
+e. One stop bit",10.7.7,10-28
+13,10,lookup,What is media time synchronisation,"In order to allow recorders to be synchronized to the same time without requiring 
+platform modification or an external time source being provided to the recorder, the removable 
+media cartridges can optionally maintain time, allowing for time initialization of the recorder. 
+Removable media cartridges can optionally provide a battery back-up real-time clock device. 
+Initialization of time can optionally be accomplished via the host platform interface.",10.9.1,10-28
+14,10,lookup,For a ground based recorder what is the naming convention for Recording Directory Name,"Each directory where the data files will be placed shall use 
+the naming convention \ch10dir_DDMMYYYY_nnn; where n is the sequential number 
+of Chapter 10 recording directories created on the DDMMYYYY date. The directory 
+name shall use lower-case letters.",10.11.4.2,10-39
+15,9,table,How is Airborne information is organised into groups and what identifier is used for each attribute group,"Attribute information is organized according to a hierarchical structure in 
+which related items are grouped and given a common heading. The number of levels 
+varies within the overall structure and is a function of the logical association of the 
+attributes. At the highest level, the telemetry attributes are defined for the groups 
+displayed in Table 9-1. 
+Table 9-1. 
+Telemetry Attribute Groups 
+Identifier 
+Title 
+G 
+General Information 
+T 
+Transmission Attributes 
+R 
+Recorder-Reproducer Attributes 
+M 
+Multiplex/Modulation Attributes 
+P 
+PCM Format Attributes 
+D 
+PCM Measurement Description 
+B 
+Bus Data Attributes 
+S 
+Message Data Attributes 
+Q 
+Message Structure Definition Attributes 
+C 
+Data Conversion Attributes 
+H 
+Airborne Hardware Attributes 
+V 
+Vendor-Specific Attributes 
+X 
+TMATS eXtension Attributes",9.5.1,9-5
+16,9,lookup,What are the purpose and objectives  of the Data Display Markup Language,"The purpose of DDML is to serve as the neutral interchange language between data 
+display languages supported by different vendors. Built on XML, DDML has been designed with 
+the following objectives in mind:  
+a. To include a standard terminology for describing data display components; 
+b. To be robust and highly expressive in order to accommodate any data display language; 
+c. To be highly unified and not a loose grouping of vendor formats.",9.6.1,9-173
+17,9,lookup,What is IHAL and whats its purpose,"The IHAL is a standard for describing and interacting with instrumentation hardware in a 
+vendor-neutral way. The IHAL was reviewed and adopted into IRIG 106 to serve the purpose 
+originally intended for the Airborne Hardware Attributes (H) group described in Subsection 
+9.5.12, which has never been implemented.",9.7,9-177
+18,10;11,multi_chapter,what is absolute time,"hypothetical time that either runs at the same rate for all the observers in the 
+universe or the rate of time each observer can be scaled to by multiplying the observer’s 
+rate by a constant.",Appendix 10-A;Appendix 11-A,A-1;A-1
+19,11,lookup,"what does Intra-Packet Time Stamp in Fibre Channel Data Packets, Format 1  indicate?","These 8 bytes indicate the time tag of the Fibre Channel 
+frame. The timestamp is sampled and latched at the end of the last bit of the Start-of
+Frame delimiter. First long word bits 31-0 and second long word bits 31-0 indicate 
+the following values:  
+o The 48-bit RTC that corresponds to the first bit after the CSDW of the Fibre 
+Channel frame with bits 31 to 16 in the second long word zero filled; or 
+o The absolute time, if enabled by bit 6 in the packet flags (Subsection 11.2.1.1 
+item g). Time format is indicated by bits 2 and 3 in the packet flags 
+(Subsection 11.2.1.1 item g).",11.2.18.2,11-115
+20,11,lookup,"in CAN bus packet format 0, where is the  Intra-Packet Header inserted","After the CSDW, CAN bus data is inserted into the 
+packet. Each CAN bus message is preceded by an IPH that has both an IPTS and an intra
+packet message header (IPMH) and an intra-packet ID word. The length of the IPH is 
+fixed at 16 bytes (128 bits) positioned contiguously, in the sequence shown in Figure 
+11-94. 
+msb   lsb 
+31   0 
+Intra-Packet Time Stamp (LSLW) 
+Intra-Packet Time Stamp (MSLW) 
+Intra-Packet Message Header 
+Intra-Packet ID Word 
+Figure 11-94. CAN Bus Data Format 0 Intra-Packet Data Header",11.2.17.1,11-109
+21,11,lookup,What are sampling factors for Analog data packets defined as?,"Sampling factors are (1/2^K) * X, where K = 0, 1, 2, 3, 4, 5, ... and X 
+is the primary simultaneous sampling rate (the highest sampling rate 
+in the packet). So the 1*X subchannels appear in every simultaneous 
+sample, the (1/2)*X ones in every 2nd sample, the (1/4)*X ones in 
+every 4th sample, and so on.",11.2.5.2,11-40
