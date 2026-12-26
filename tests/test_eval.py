@@ -6,11 +6,13 @@ test compares it with the built search data when that exists (it is skipped othe
 
 import json
 import re
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
+from rag.chunk import Chunk
 from rag.config import get_settings
 from rag.eval import (
     COLUMNS,
@@ -26,12 +28,13 @@ from rag.eval import (
     main,
     mean_reciprocal_rank,
     question_rank,
+    run_eval,
     save_results,
     score_method,
     section_matches,
     split_multi,
 )
-from rag.index import check_search_data
+from rag.index import build_index, check_search_data
 from rag.retrieve import SearchResult
 
 HEADER = ",".join(COLUMNS)
@@ -342,10 +345,58 @@ def test_save_results_writes_a_dated_file_without_passage_text(tmp_path):
 
 def test_format_table_shows_scores_and_misses():
     table = format_table(sample_results())
-    assert "vector   1/1  100%     0.50" in table
-    assert "keyword  0/1  0%       0.00" in table
-    assert "keyword  Q7" in table
-    assert "vector   none" in table
+    assert "vector     1/1  100%     0.50" in table
+    assert "keyword    0/1  0%       0.00" in table
+    assert "keyword    Q7" in table
+    assert "vector     none" in table
+
+
+@pytest.fixture
+def built(tmp_path, fake_embedder):
+    """Two made-up chunks, built into a temporary folder."""
+    chunks = [
+        Chunk(f"c4-{n:04d}", "chapter04.pdf", 4, section, "Title", n, f"4-{n + 1}", text)
+        for n, (section, text) in enumerate([("4.1", "sync pattern"), ("4.2", "download port")])
+    ]
+    build_index(chunks, fake_embedder, tmp_path / "built")
+    return check_search_data(tmp_path / "built", fake_embedder.model)
+
+
+def test_run_eval_scores_vector_keyword_and_hybrid(built, fake_embedder):
+    results = run_eval([question(["4.2"])], built, fake_embedder)
+
+    assert list(results["summary"]) == ["vector", "keyword", "hybrid"]
+    (row,) = results["questions"]
+    assert len(row["hybrid"]["top5"]) == 2
+    assert row["hybrid"]["rank"] in (1, 2)
+    assert "hybrid " in format_table(results)
+
+
+def test_run_eval_adds_langchain_only_when_given(built, fake_embedder):
+    def search(text):
+        return [replace(result("4.2"), score=None)]  # LangChain gives no scores
+
+    results = run_eval([question(["4.2"])], built, fake_embedder, langchain_search=search)
+
+    assert list(results["summary"]) == ["vector", "keyword", "hybrid", "langchain"]
+    assert results["questions"][0]["langchain"]["top5"][0]["score"] is None
+    assert "langchain  1/1" in format_table(results)
+
+
+def test_main_skips_langchain_with_a_plain_note(
+    built, fake_embedder, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr("rag.eval.langchain_installed", lambda: False)
+    monkeypatch.setattr("rag.eval.check_search_data", lambda *args: built)
+    monkeypatch.setattr("rag.eval.get_embedder", lambda *args: fake_embedder)
+
+    assert main(results_dir=tmp_path / "results") == 0
+
+    out = capsys.readouterr().out
+    assert "LangChain comparison skipped. To include it, run `uv sync --group compare`" in out
+    (path,) = (tmp_path / "results").iterdir()
+    summary = json.loads(path.read_text(encoding="utf-8"))["summary"]
+    assert list(summary) == ["vector", "keyword", "hybrid"]
 
 
 def test_main_says_what_to_run_when_nothing_is_built(tmp_path, capsys):

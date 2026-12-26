@@ -57,7 +57,7 @@ The system has two paths. Indexing runs once each time the PDFs change. Answerin
 
 Answers are built from a fixed response structure, so the UI, the API and the evaluation all read the same fields (FR-5, FR-6, FR-7, FR-15).
 
-**Retrieval and merging.** Vector search and BM25 each return their top 20 chunks. The two lists are merged with Reciprocal Rank Fusion, a standard method that scores a chunk higher when it ranks well in both lists. The top 8 chunks go forward.
+**Retrieval and merging.** Vector search and BM25 each return their top 20 chunks. The two lists are merged with Reciprocal Rank Fusion, a standard method that scores a chunk higher when it ranks well in both lists: the sum of 1/(60 + rank) over the lists it is in. Chunks with equal scores keep the order of the vector list, then the keyword list. The merged top 20 is used for scoring; the top 8 chunks go forward to the answer. These scores are at most 2/61 (0.033), so they can't be compared with *m* and *t* below as they are. ADR 0011 proposes how to handle that; it is decided when the answer step is built.
 
 **Chapter ordering (FR-15).**
 
@@ -122,7 +122,7 @@ Each choice favours widely used, well-supported tools, while keeping the cost cl
 | Language and env | Python 3.12+, uv | Already set up; fast, reproducible installs |
 | PDF parsing | PyMuPDF | Gives the position and size of every line, which we need for section headings |
 | Chunking | Plain Python, with the embedding model's own tokenizer (`tokenizers`) | Sections and pages already give the split points; exact token counts (ADR 0006) |
-| Retrieval | LangChain (retrievers) | Widely used; used lightly, not for everything |
+| Retrieval | Our own hybrid search (Reciprocal Rank Fusion) in plain Python | A few lines; gave the same ranks as LangChain on every question, without its packages. LangChain is an optional install, for comparison only (ADR 0011) |
 | Embeddings | bge-small, run locally with fastembed (ONNX) | Free; much smaller install than PyTorch; switching model means re-running ingestion (FR-12, ADR 0007) |
 | Vector store | Chroma (local), cosine distance | No server to run; enough for a few thousand chunks (ADR 0007) |
 | Keyword search | BM25, our own code in plain Python | Standards are full of exact terms like "Minor Frame" that vectors miss; short enough to explain every line, no extra package (ADR 0008) |
@@ -163,7 +163,7 @@ Columns: `id, chapter, type, question, expected_answer, source_section, page`. T
 | Chapter order | Multi-chapter answers follow the FR-15 rule | Tracked, used to tune margin m | FR-15 |
 | Latency | Time to full answer on a laptop | Under 10 s | NFR-5 |
 
-**Retrieval scoring** (ADR 0010). Vector and keyword search are scored separately, and later the hybrid search, each over its top 20 results. A result matches an expected section when it has the same section or a subsection of it (`4.3.2.1` for `4.3.2`, never the parent `4.3`). Inside an appendix, `B.1` in Chapter 10 belongs to `Appendix 10-B`. The result must also come from one of the question's chapters. A `multi_chapter` question needs all its sections, and its rank is where the last one appears. Other questions need any one of their sections. Unanswerable questions are left out of hit rate and MRR.
+**Retrieval scoring** (ADR 0010). Vector, keyword and hybrid search are scored separately, each over its top 20 results. LangChain's hybrid search is scored too when the optional `compare` packages are installed (ADR 0011). A result matches an expected section when it has the same section or a subsection of it (`4.3.2.1` for `4.3.2`, never the parent `4.3`). Inside an appendix, `B.1` in Chapter 10 belongs to `Appendix 10-B`. The result must also come from one of the question's chapters. A `multi_chapter` question needs all its sections, and its rank is where the last one appears. Other questions need any one of their sections. Unanswerable questions are left out of hit rate and MRR.
 
 Results go to `eval/results/retrieval-<date>-<time>.json`. Each file holds the settings read from the build, the totals for each method, and for each question its rank and its top 5 (chunk id, chapter, section, page label, score, never the text). The files are committed, so two runs can be compared question by question. The README keeps a table of each run: what changed and what moved.
 
@@ -186,6 +186,7 @@ standards-rag-assistant/
     index.py             embed, build Chroma + BM25      FR-3
     keyword.py           BM25 keyword search             FR-3
     retrieve.py          hybrid search, chapter filter   FR-10
+    compare_langchain.py LangChain search, for eval only NFR-1
     answer.py            grouping, ordering, not-found   FR-15, FR-6
     llm/                 LLM and Embedder interfaces,    FR-12
                          gemini.py, embed.py (fastembed)

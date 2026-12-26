@@ -17,16 +17,21 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from importlib.util import find_spec
 from pathlib import Path
 
 from rag.config import REBUILD_COMMAND, Settings, get_settings
 from rag.index import SearchData, check_search_data
 from rag.llm import Embedder, EmbeddingError, get_embedder
-from rag.retrieve import TOP_K, SearchResult, keyword_search, vector_search
+from rag.retrieve import TOP_K, SearchResult, hybrid_search, keyword_search, vector_search
 
 QUESTIONS_FILE = Path("eval/questions.csv")  # relative to the repo root, where commands run
 RESULTS_DIR = Path("eval/results")
 HIT_AT = 5  # NFR-1: the right section must be in the top 5
+LANGCHAIN_SKIPPED = (
+    "LangChain comparison skipped. To include it, run `uv sync --group compare`, "
+    "then run this again."
+)
 
 COLUMNS = ("id", "chapter", "type", "question", "expected_answer", "source_section", "page")
 
@@ -215,7 +220,7 @@ def result_record(result: SearchResult) -> dict:
         "chapter": result.chapter,
         "section": result.section,
         "page_label": result.page_label,
-        "score": round(result.score, 4),
+        "score": None if result.score is None else round(result.score, 4),
     }
 
 
@@ -288,11 +293,11 @@ def format_table(results: dict) -> str:
     k = results["settings"]["k"]
     lines = [
         f"Retrieval, {count} answerable questions (k={k}, target hit@{HIT_AT} >= 85%)",
-        f"{'Method':<9}{'Hit@' + str(HIT_AT):<14}MRR",
+        f"{'Method':<11}{'Hit@' + str(HIT_AT):<14}MRR",
     ]
     for method, row in results["summary"].items():
         hits = f"{row['hits']}/{row['questions']}  {row['hit_rate']:.0%}"
-        lines.append(f"{method:<9}{hits:<14}{row['mrr']:.2f}")
+        lines.append(f"{method:<11}{hits:<14}{row['mrr']:.2f}")
     lines.append(f"Not in top {HIT_AT}:")
     for method in results["summary"]:
         missed = [
@@ -300,7 +305,7 @@ def format_table(results: dict) -> str:
             for question in results["questions"]
             if question[method]["rank"] is None or question[method]["rank"] > HIT_AT
         ]
-        lines.append(f"  {method:<9}{', '.join(missed) or 'none'}")
+        lines.append(f"  {method:<11}{', '.join(missed) or 'none'}")
     return "\n".join(lines)
 
 
@@ -311,14 +316,30 @@ def search_settings(data: SearchData, k: int) -> dict:
     return {**{key: saved.get(key) for key in keys}, "k": k, "hit_at": HIT_AT}
 
 
+def langchain_installed() -> bool:
+    """True if every package of the optional "compare" group is installed (see pyproject.toml)."""
+    packages = ("langchain_chroma", "langchain_classic", "langchain_community", "rank_bm25")
+    return all(find_spec(package) is not None for package in packages)
+
+
 def run_eval(
-    questions: Sequence[EvalQuestion], data: SearchData, embedder: Embedder, k: int = TOP_K
+    questions: Sequence[EvalQuestion],
+    data: SearchData,
+    embedder: Embedder,
+    k: int = TOP_K,
+    langchain_search: Search | None = None,
 ) -> dict:
-    """Score vector and keyword search on `questions`, each on its own, and return the results."""
+    """Score vector, keyword and hybrid search on `questions`, and return the results.
+
+    LangChain's hybrid search is scored too when `langchain_search` is given.
+    """
     scores = {
         "vector": score_method(questions, lambda q: vector_search(q, data.collection, embedder, k)),
         "keyword": score_method(questions, lambda q: keyword_search(q, data, k)),
+        "hybrid": score_method(questions, lambda q: hybrid_search(q, data, embedder, k)),
     }
+    if langchain_search is not None:
+        scores["langchain"] = score_method(questions, langchain_search)
     return build_results(scores, search_settings(data, k), datetime.now().astimezone())
 
 
@@ -339,7 +360,15 @@ def main(settings: Settings | None = None, results_dir: Path = RESULTS_DIR) -> i
         return 1
     try:
         embedder = get_embedder(settings.embedding_model, settings.embedding_cache_dir)
-        results = run_eval(questions, data, embedder)
+        langchain_search = None
+        if langchain_installed():
+            # Imported here because the packages are optional.
+            from rag.compare_langchain import build_langchain_search
+
+            langchain_search = build_langchain_search(data, embedder, settings.index_dir)
+        else:
+            print(LANGCHAIN_SKIPPED)
+        results = run_eval(questions, data, embedder, langchain_search=langchain_search)
     except EmbeddingError as exc:
         print(exc)
         return 1

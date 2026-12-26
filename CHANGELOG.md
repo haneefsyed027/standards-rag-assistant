@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Hybrid search: vector and keyword search are now merged into one list, so a passage that ranks
+  well in both comes first (FR-9, NFR-1). `uv run python -m rag.eval` scores it next to the other
+  two. The right section is in the top 5 for 21 of 21 questions, against 20 for vector search and
+  19 for keyword search; MRR is 0.85, against 0.86 and 0.81
+  ([results](eval/results/retrieval-2026-12-26-2206.json)). See ADR 0011.
+- The evaluation can also score the same search built with LangChain, for comparison. This is
+  optional: run `uv sync --group compare` first. It gave the same ranks as our own search on every
+  question, so the app does not use it.
 - `uv run python -m rag.eval` now scores how well search finds the expected sections for each
   question, with vector search and keyword search scored separately. It shows the hit rate in the
   top 5 and MRR in a short table, and saves each question's ranks and top 5 to a dated file in
