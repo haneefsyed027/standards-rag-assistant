@@ -6,6 +6,7 @@ test compares it with the built search data when that exists (it is skipped othe
 
 import json
 import re
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -369,6 +370,33 @@ def test_run_eval_scores_vector_keyword_and_hybrid(built, fake_embedder):
     assert len(row["hybrid"]["top5"]) == 2
     assert row["hybrid"]["rank"] in (1, 2)
     assert "hybrid " in format_table(results)
+
+
+def test_run_eval_adds_langchain_only_when_given(built, fake_embedder):
+    def search(text):
+        return [replace(result("4.2"), score=None)]  # LangChain gives no scores
+
+    results = run_eval([question(["4.2"])], built, fake_embedder, langchain_search=search)
+
+    assert list(results["summary"]) == ["vector", "keyword", "hybrid", "langchain"]
+    assert results["questions"][0]["langchain"]["top5"][0]["score"] is None
+    assert "langchain  1/1" in format_table(results)
+
+
+def test_main_skips_langchain_with_a_plain_note(
+    built, fake_embedder, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr("rag.eval.langchain_installed", lambda: False)
+    monkeypatch.setattr("rag.eval.check_search_data", lambda *args: built)
+    monkeypatch.setattr("rag.eval.get_embedder", lambda *args: fake_embedder)
+
+    assert main(results_dir=tmp_path / "results") == 0
+
+    out = capsys.readouterr().out
+    assert "LangChain comparison skipped. To include it, run `uv sync --group compare`" in out
+    (path,) = (tmp_path / "results").iterdir()
+    summary = json.loads(path.read_text(encoding="utf-8"))["summary"]
+    assert list(summary) == ["vector", "keyword", "hybrid"]
 
 
 def test_main_says_what_to_run_when_nothing_is_built(tmp_path, capsys):

@@ -19,6 +19,17 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest", "ruff", "httpx"]
+# Optional: LangChain's hybrid search, only to compare it with ours in the evaluation (ADR 0011).
+# Install it with `uv sync --group compare`; a plain `uv sync` leaves it out.
+compare = [
+    "langchain-chroma>=1.2.0",
+    "langchain-classic>=1.1.0",
+    "langchain-community>=0.4.2",
+    "rank-bm25>=0.2.2",
+]
+
+[tool.uv]
+default-groups = ["dev"]  # what a plain `uv sync` installs; "compare" must not be added here
 
 [build-system]
 requires = ["hatchling"]
