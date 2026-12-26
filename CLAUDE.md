@@ -21,6 +21,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run uvicorn rag.api:app --reload      # run the API
 uv run python -m rag.ingest              # build the index (once PDFs are in data/raw)
 uv run python -m rag.eval                # run the evaluation set
+uv sync --group compare                  # optional: add LangChain, so eval compares with it
 ```
 
 ## Layout (target, see docs/design.md)
