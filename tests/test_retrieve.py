@@ -1,4 +1,4 @@
-"""Tests for rag.retrieve: vector and keyword search (FR-9, NFR-1).
+"""Tests for rag.retrieve: vector, keyword and hybrid search (FR-9, NFR-1).
 
 They build a few made-up chunks into a real Chroma database in a temporary folder, with
 `FakeEmbedder`, so no model is downloaded and the real search data is never touched.
@@ -8,7 +8,13 @@ import pytest
 
 from rag.chunk import Chunk
 from rag.index import build_index, check_search_data
-from rag.retrieve import SearchResult, keyword_search, vector_search
+from rag.retrieve import (
+    SearchResult,
+    hybrid_search,
+    keyword_search,
+    rrf_merge,
+    vector_search,
+)
 
 TEXTS = [
     "The minor frame sync pattern is placed at the start of each minor frame.",
@@ -81,3 +87,74 @@ def test_keyword_search_respects_k(data):
 
 def test_keyword_search_returns_nothing_when_no_word_matches(data):
     assert keyword_search("zebra", data) == []
+
+
+# rrf_merge and hybrid_search
+
+
+def found(*ids: str, score: float = 9.0) -> list[SearchResult]:
+    return [SearchResult(id_, 4, "4.1", None, "4-1", f"text of {id_}", score) for id_ in ids]
+
+
+def ids(results: list[SearchResult]) -> list[str]:
+    return [result.chunk_id for result in results]
+
+
+def test_rrf_merge_adds_one_over_60_plus_rank_for_each_list():
+    merged = rrf_merge([found("a", "b", "c"), found("b", "d")])
+
+    assert {result.chunk_id: result.score for result in merged} == {
+        "b": pytest.approx(1 / 62 + 1 / 61),  # in both lists
+        "a": pytest.approx(1 / 61),  # in one list: only that term
+        "d": pytest.approx(1 / 62),
+        "c": pytest.approx(1 / 63),
+    }
+    assert ids(merged) == ["b", "a", "d", "c"]
+
+
+def test_rrf_merge_uses_ranks_not_the_lists_own_scores():
+    # BM25 scores are much larger than cosine similarities; that must not matter.
+    small = rrf_merge([found("a", "b", score=0.1), found("b", "c", score=0.1)])
+    large = rrf_merge([found("a", "b", score=0.1), found("b", "c", score=50.0)])
+    assert small == large
+
+
+def test_rrf_merge_breaks_ties_by_first_list_then_rank():
+    # a and c are both first in one list; b and d both second. The first list goes first.
+    assert ids(rrf_merge([found("a", "b"), found("c", "d")])) == ["a", "c", "b", "d"]
+    # Mirrored ranks also give equal scores: a is 1st and 2nd, b is 2nd and 1st.
+    assert ids(rrf_merge([found("a", "b"), found("b", "a")])) == ["a", "b"]
+
+
+def test_rrf_merge_respects_k():
+    assert rrf_merge([found("a")], k=1)[0].score == pytest.approx(1 / 2)
+
+
+def test_rrf_merge_with_empty_lists():
+    assert rrf_merge([]) == []
+    assert rrf_merge([[], []]) == []
+    assert ids(rrf_merge([found("a", "b"), []])) == ["a", "b"]  # no keyword matched
+
+
+def test_rrf_merge_leaves_its_input_unchanged():
+    first = found("a")
+    merged = rrf_merge([first, found("a")])
+    assert first == found("a")
+    assert merged[0].text == "text of a"
+
+
+def test_hybrid_search_merges_the_vector_and_keyword_lists(data, fake_embedder):
+    question = "CRC check word minor frame"
+    by_meaning = vector_search(question, data.collection, fake_embedder)
+    by_keyword = keyword_search(question, data)
+
+    results = hybrid_search(question, data, fake_embedder)
+
+    assert results == rrf_merge([by_meaning, by_keyword])
+    # The recorder chunk has none of the words, so only vector search finds it.
+    assert set(ids(results)) == {"c4-0000", "c4-0001", "c4-0002"}
+    assert set(ids(by_keyword)) == {"c4-0000", "c4-0002"}
+
+
+def test_hybrid_search_returns_at_most_k(data, fake_embedder):
+    assert len(hybrid_search("minor frame", data, fake_embedder, k=2)) == 2

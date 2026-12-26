@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from rag.chunk import Chunk
 from rag.config import get_settings
 from rag.eval import (
     COLUMNS,
@@ -26,12 +27,13 @@ from rag.eval import (
     main,
     mean_reciprocal_rank,
     question_rank,
+    run_eval,
     save_results,
     score_method,
     section_matches,
     split_multi,
 )
-from rag.index import check_search_data
+from rag.index import build_index, check_search_data
 from rag.retrieve import SearchResult
 
 HEADER = ",".join(COLUMNS)
@@ -342,10 +344,31 @@ def test_save_results_writes_a_dated_file_without_passage_text(tmp_path):
 
 def test_format_table_shows_scores_and_misses():
     table = format_table(sample_results())
-    assert "vector   1/1  100%     0.50" in table
-    assert "keyword  0/1  0%       0.00" in table
-    assert "keyword  Q7" in table
-    assert "vector   none" in table
+    assert "vector     1/1  100%     0.50" in table
+    assert "keyword    0/1  0%       0.00" in table
+    assert "keyword    Q7" in table
+    assert "vector     none" in table
+
+
+@pytest.fixture
+def built(tmp_path, fake_embedder):
+    """Two made-up chunks, built into a temporary folder."""
+    chunks = [
+        Chunk(f"c4-{n:04d}", "chapter04.pdf", 4, section, "Title", n, f"4-{n + 1}", text)
+        for n, (section, text) in enumerate([("4.1", "sync pattern"), ("4.2", "download port")])
+    ]
+    build_index(chunks, fake_embedder, tmp_path / "built")
+    return check_search_data(tmp_path / "built", fake_embedder.model)
+
+
+def test_run_eval_scores_vector_keyword_and_hybrid(built, fake_embedder):
+    results = run_eval([question(["4.2"])], built, fake_embedder)
+
+    assert list(results["summary"]) == ["vector", "keyword", "hybrid"]
+    (row,) = results["questions"]
+    assert len(row["hybrid"]["top5"]) == 2
+    assert row["hybrid"]["rank"] in (1, 2)
+    assert "hybrid " in format_table(results)
 
 
 def test_main_says_what_to_run_when_nothing_is_built(tmp_path, capsys):
