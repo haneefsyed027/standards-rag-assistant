@@ -85,8 +85,13 @@ class KeywordIndex:
                 postings[word].append([position, count])
         return cls(built_at, [chunk.chunk_id for chunk in chunks], lengths, dict(postings))
 
-    def search(self, question: str, k: int = 20) -> list[tuple[str, float]]:
+    def search(
+        self, question: str, k: int = 20, allowed: set[str] | None = None
+    ) -> list[tuple[str, float]]:
         """Return up to `k` (chunk_id, score) pairs, best first.
+
+        With `allowed`, only chunks with those ids are returned (the chapter filter, ADR 0012).
+        Words are still weighed over all chunks, so a chunk's score is the same with or without it.
 
         Only chunks with at least one keyword of the question are returned, so the list can be
         short or empty. Chunks with equal scores stay in document order.
@@ -102,6 +107,8 @@ class KeywordIndex:
                 # Above 1 for chunks longer than average, below 1 for shorter ones.
                 length = 1 - B + B * self.lengths[position] / average
                 scores[position] += weight * count * (K1 + 1) / (count + K1 * length)
+        if allowed is not None:  # before taking the best k, so there can still be k of them
+            scores = {pos: s for pos, s in scores.items() if self.chunk_ids[pos] in allowed}
         best = sorted(scores.items(), key=lambda item: (-item[1], item[0]))[:k]
         return [(self.chunk_ids[position], score) for position, score in best]
 
