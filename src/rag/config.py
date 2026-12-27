@@ -1,11 +1,11 @@
 """Settings read from environment variables and the `.env` file.
 
-LLM and embedding settings and the data folders; later tasks add retrieval settings.
+LLM and embedding settings, the "not found" threshold and the data folders.
 """
 
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # The one command that prepares the PDFs for search (FR-3). Messages tell the user to run it.
@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr("")
     # Model that turns text into vectors for search (FR-12). Also decides how tokens are counted.
     embedding_model: str = "BAAI/bge-small-en-v1.5"
+    # If the best passage is less similar to the question than this, the answer is "Not found in
+    # IRIG 106" (FR-6, ADR 0013). Cosine similarity; the value only suits the embedding model above.
+    not_found_threshold: float = Field(default=0.60, ge=0, le=1)
     # Folder with the IRIG 106 chapter PDFs (FR-1). Relative to where commands run (repo root).
     raw_dir: Path = Path("data/raw")
     # Folder where the chunks and their vectors are saved for search (FR-3). Git-ignored.

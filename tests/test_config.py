@@ -1,5 +1,8 @@
 from pathlib import Path
 
+import pytest
+from pydantic import ValidationError
+
 from rag.config import Settings
 
 ENV_NAMES = ("LLM_PROVIDER", "LLM_MODEL", "GEMINI_API_KEY", "EMBEDDING_MODEL", "RAW_DIR")
@@ -32,6 +35,16 @@ def test_key_is_hidden_when_printed(monkeypatch):
     settings = Settings(_env_file=None)
     assert "fake-key" not in repr(settings)
     assert "fake-key" not in str(settings)
+
+
+def test_not_found_threshold_default_override_and_limits(monkeypatch):
+    monkeypatch.delenv("NOT_FOUND_THRESHOLD", raising=False)
+    assert Settings(_env_file=None).not_found_threshold == 0.60
+    monkeypatch.setenv("NOT_FOUND_THRESHOLD", "0.7")
+    assert Settings(_env_file=None).not_found_threshold == 0.7
+    monkeypatch.setenv("NOT_FOUND_THRESHOLD", "60")  # a percentage by mistake
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
 
 
 def test_raw_dir_default_and_override(monkeypatch):
