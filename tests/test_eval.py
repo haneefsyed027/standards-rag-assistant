@@ -16,6 +16,7 @@ from rag.chunk import Chunk
 from rag.config import get_settings
 from rag.eval import (
     COLUMNS,
+    LANGCHAIN_UNFILTERED,
     QUESTIONS_FILE,
     EvalQuestion,
     EvalSetError,
@@ -381,6 +382,27 @@ def test_run_eval_adds_langchain_only_when_given(built, fake_embedder):
     assert list(results["summary"]) == ["vector", "keyword", "hybrid", "langchain"]
     assert results["questions"][0]["langchain"]["top5"][0]["score"] is None
     assert "langchain  1/1" in format_table(results)
+    assert LANGCHAIN_UNFILTERED in format_table(results)
+
+
+def test_run_eval_searches_only_the_chapter_a_question_names(tmp_path, fake_embedder):
+    chunks = [
+        Chunk(f"c{ch}-0001", f"{ch}.pdf", ch, f"{ch}.1", None, 1, f"{ch}-1", "sync pattern")
+        for ch in (4, 10)
+    ]
+    build_index(chunks, fake_embedder, tmp_path)
+    data = check_search_data(tmp_path, fake_embedder.model)
+    named = replace(question(["4.1"], id=1), question="sync pattern in Chapter 4")
+    plain = replace(question(["4.1"], id=2), question="sync pattern")
+
+    results = run_eval([named, plain], data, fake_embedder)
+
+    first, second = results["questions"]
+    assert (first["searched_chapter"], second["searched_chapter"]) == (4, None)
+    for method in ("vector", "keyword", "hybrid"):
+        assert {row["chapter"] for row in first[method]["top5"]} == {4}
+        assert {row["chapter"] for row in second[method]["top5"]} == {4, 10}
+    assert LANGCHAIN_UNFILTERED not in format_table(results)
 
 
 def test_main_skips_langchain_with_a_plain_note(
