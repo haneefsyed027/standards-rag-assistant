@@ -47,7 +47,7 @@ The system has two paths. Indexing runs once each time the PDFs change. Answerin
 
 **Indexing.** PyMuPDF reads each page and keeps its printed page label (e.g. "4-12", from the running header, which is then removed), its position in the PDF, and where each line sits on it. Citations use the printed label (ADR 0003). Symbol-font characters and three garbled formulas in Chapter 11 are replaced with readable text (ADR 0003, ADR 0004). Section headings (like "4.3.2 Frame Structure") are found from their number, the left margin and the space above them, because most have the same font size as body text (ADR 0005). Contents pages and acronym lists are left out. Each section is split between lines into chunks of at most 500 tokens, with up to 50 tokens of overlap, because the embedding model reads no more than 512. A chunk never crosses a page, so it cites exactly one. Each chunk is tagged with chapter, section number, title and page, and these are also added as a first line for search. Blank pages and sections with only a heading are skipped (ADR 0006). Each chunk, with its context line, is turned into a vector by bge-small, run on the CPU with fastembed, and saved in Chroma in `data/index/` with its chapter, section, title and page. Every run replaces the previous build, so there are never duplicates; the whole build takes about 3.5 minutes on a laptop (ADR 0007). In the same step, the keywords of each chunk (also with its context line) are saved in `data/index/keywords.json` for BM25 keyword search. Terms like "0xEB25", "4.3.2" and "Format 1" stay findable (ADR 0008).
 
-**Answering.** A question arrives from the web UI or `POST /ask`. If it names a chapter ("in Chapter 4") or the UI filter is set, search is limited to that chapter (FR-10). The filter wins over the question. If the question names several chapters, or one we don't have, all chapters are searched (ADR 0012). The question is searched in both indexes and the two result lists are merged (hybrid retrieval). The top chunks are grouped by chapter and ordered as described in Answer design (FR-15). The prompt tells the model to answer only from those chunks, cite each claim as \[Chapter 4, Section 4.3.2, Page 4-12\], and reply "Not found in IRIG 106" when they don't contain the answer (FR-5, FR-6). The answer streams back to the UI word by word (UI-2).
+**Answering.** A question arrives from the web UI or `POST /ask`. If it names a chapter ("in Chapter 4") or the UI filter is set, search is limited to that chapter (FR-10). The filter wins over the question. If the question names several chapters, or one we don't have, all chapters are searched (ADR 0012). The question is searched in both indexes and the two result lists are merged (hybrid retrieval). The top chunks are grouped by chapter and ordered as described in Answer design (FR-15). The prompt tells the model to answer only from those chunks, cite each claim by passage number, like \[1\], and reply "Not found in IRIG 106" when they don't contain the answer (FR-5, FR-6). Our code turns the numbers into chapter, section, title and page, so the model can't get those wrong (ADR 0013). The answer streams back to the UI word by word (UI-2).
 
 **Startup.** On start, the app checks that the Chroma and keyword parts are both there, come from the same build and were made with the current embedding model. If not, and the PDFs are present, it builds them in a background thread (about 4 minutes); if the PDFs are missing, it shows a plain message with the download link. Until the data is ready, `/health` and `/ask` return 503 with the state, a plain message and the progress. A lock allows only one build at a time (FR-3, FR-8, NFR-10, ADR 0009).
 
@@ -57,7 +57,7 @@ The system has two paths. Indexing runs once each time the PDFs change. Answerin
 
 Answers are built from a fixed response structure, so the UI, the API and the evaluation all read the same fields (FR-5, FR-6, FR-7, FR-15).
 
-**Retrieval and merging.** Vector search and BM25 each return their top 20 chunks. The two lists are merged with Reciprocal Rank Fusion, a standard method that scores a chunk higher when it ranks well in both lists: the sum of 1/(60 + rank) over the lists it is in. Chunks with equal scores keep the order of the vector list, then the keyword list. The merged top 20 is used for scoring; the top 8 chunks go forward to the answer. These scores are at most 2/61 (0.033), so they can't be compared with *m* and *t* below as they are. ADR 0011 proposes how to handle that; it is decided when the answer step is built.
+**Retrieval and merging.** Vector search and BM25 each return their top 20 chunks. The two lists are merged with Reciprocal Rank Fusion, a standard method that scores a chunk higher when it ranks well in both lists: the sum of 1/(60 + rank) over the lists it is in. Chunks with equal scores keep the order of the vector list, then the keyword list. The merged top 20 is used for scoring; the top 8 chunks go forward to the answer. These scores are at most 2/61 (0.033), so they can't be compared with the margin *m* below as they are. ADR 0011 proposes how to handle that; it is decided when chapter ordering is built. The threshold *t* uses the best vector similarity instead (ADR 0013).
 
 **Chapter ordering (FR-15).**
 
@@ -66,32 +66,37 @@ Answers are built from a fixed response structure, so the UI, the API and the ev
 3. Several chapters: sort by score. If a chapter's score is within a margin *m* of the next one, the assistant can't tell which is more relevant, so those chapters go in chapter-number order instead.
 4. The margin *m* starts at 0.10 and is tuned with the multi-chapter questions in the eval set.
 
-**"Not found" (FR-6).** Two checks, either one triggers it: the best chunk scores below a threshold *t* (tuned on the unanswerable questions), or the model itself replies that the chunks don't contain the answer.
+**"Not found" (FR-6).** Two checks, either one triggers it: the best vector similarity is below a threshold *t* (`NOT_FOUND_THRESHOLD`, starts at 0.60, tuned on the unanswerable questions), or the model itself replies that the chunks don't contain the answer. The first check saves an LLM call. An answer with no valid citation is not shown either. `reason` says which case it was: `no_results`, `low_similarity`, `model_not_found` or `no_valid_citation` (ADR 0013).
 
 **Response structure** returned by `/ask` and streamed to the UI:
 
 ```json
 {
   "status": "answered",
+  "reason": null,
   "parts": [
     {
       "chapter": 4,
       "chapter_title": "Pulse Code Modulation Standards",
-      "text": "...answer text...",
+      "text": "...answer text [1]...",
       "citations": [
-        {"chapter": 4, "section": "4.3.2", "title": "Frame Structure", "page": "4-12", "chunk_id": "c4-0132"}
+        {"number": 1, "chunk_id": "c4-0132", "chapter": 4, "section": "4.3.2", "title": "Frame Structure", "page": "4-12"}
       ]
     }
   ],
   "passages": [
-    {"chunk_id": "c4-0132", "text": "...source text...", "page": "4-12"}
-  ]
+    {"number": 1, "chunk_id": "c4-0132", "chapter": 4, "section": "4.3.2", "title": "Frame Structure", "page": "4-12", "text": "...source text..."}
+  ],
+  "searched_chapter": null,
+  "unavailable_chapters": []
 }
 ```
 
 `chunk_id` is the chapter and the chunk's position in it. It changes when the chunk settings change, so evaluation questions and saved feedback refer to section and page instead (ADR 0006).
 
-`status` is `answered` or `not_found`. The UI turns each citation into a chip and opens the matching passage by `chunk_id` (UI-3).
+`number` matches a \[1\] in the answer text to its citation and passage. `searched_chapter` is the only chapter searched, or null for all, and `unavailable_chapters` lists chapters asked for that we don't have (ADR 0012). Until answers are grouped by chapter (FR-15) there is one part; its `chapter` is null when the citations span chapters, and `chapter_title` is null.
+
+`status` is `answered` or `not_found`. For `not_found`, `parts` is empty, `reason` is set, and the passages that were checked are still returned. The UI turns each citation into a chip and opens the matching passage by `chunk_id` (UI-3).
 
 ## User interface design
 
@@ -187,7 +192,7 @@ standards-rag-assistant/
     keyword.py           BM25 keyword search             FR-3
     retrieve.py          hybrid search, chapter filter   FR-10
     compare_langchain.py LangChain search, for eval only NFR-1
-    answer.py            grouping, ordering, not-found   FR-15, FR-6
+    answer.py            citations, not-found, grouping  FR-5, FR-6, FR-15
     llm/                 LLM and Embedder interfaces,    FR-12
                          gemini.py, embed.py (fastembed)
     startup.py           build on startup, app status    FR-3, FR-8

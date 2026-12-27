@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Questions now get a real answer from the command line: `uv run python -m rag.answer "your
+  question"` prints the answer, its citations (chapter, section, title and page) and the status
+  (FR-5, FR-6, FR-7). It needs `GEMINI_API_KEY` in `.env`. A citation can only point to a passage
+  the answer was made from. If the standard does not contain the answer, or no source can be shown
+  for it, the reply is "Not found in IRIG 106". The new setting `NOT_FOUND_THRESHOLD` (0.60) decides
+  how close a passage must be to the question. This is not connected to `/ask` yet. See ADR 0013.
 - Search can now be limited to one chapter (FR-10). If a question names exactly one chapter
   ("in Chapter 4", "Ch 10", "ch. 11"), only that chapter is searched; a chapter chosen with a filter
   wins over the question. If it names several, or one that is not included, all chapters are searched.

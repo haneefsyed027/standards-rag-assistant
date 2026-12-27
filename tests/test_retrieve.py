@@ -19,6 +19,7 @@ from rag.retrieve import (
     chapters_named,
     choose_chapter,
     hybrid_search,
+    hybrid_search_with_similarity,
     keyword_search,
     rrf_merge,
     vector_search,
@@ -311,3 +312,20 @@ def test_the_filter_works_on_the_real_search_data():
         # "data" is a common word, so each chapter has at least 20 chunks for every method.
         for method, results in search_all_ways("data", data, embedder, 20, chapter).items():
             assert [result.chapter for result in results] == [chapter] * 20, (chapter, method)
+
+
+def test_hybrid_search_with_similarity_embeds_once_and_keeps_the_vector_score(
+    data, fake_embedder, monkeypatch
+):
+    asked = []
+    embed = fake_embedder.embed_query
+    monkeypatch.setattr(
+        fake_embedder, "embed_query", lambda text: asked.append(text) or embed(text)
+    )
+    question = make_chunk(1, TEXTS[1]).embedding_text
+
+    results, similarity = hybrid_search_with_similarity(question, data, fake_embedder)
+
+    assert asked == [question]
+    assert similarity == pytest.approx(1.0, abs=1e-4)  # cosine, not the RRF score (max 0.033)
+    assert results == hybrid_search(question, data, fake_embedder)

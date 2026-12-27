@@ -184,6 +184,24 @@ def rrf_merge(lists: Sequence[Sequence[SearchResult]], k: int = RRF_K) -> list[S
     return sorted(merged, key=lambda result: result.score, reverse=True)
 
 
+def hybrid_search_with_similarity(
+    question: str,
+    data: SearchData,
+    embedder: Embedder,
+    k: int = TOP_K,
+    chapter: int | None = None,
+) -> tuple[list[SearchResult], float | None]:
+    """Return the results of `hybrid_search` and the best vector similarity (None if no results).
+
+    The merged scores only say which chunk is first, not how close it is to the question. The
+    answer step needs the similarity to notice that nothing relevant was found (ADR 0013).
+    """
+    by_meaning = vector_search(question, data.collection, embedder, k, chapter)
+    by_keyword = keyword_search(question, data, k, chapter)
+    similarity = by_meaning[0].score if by_meaning else None  # best first
+    return rrf_merge([by_meaning, by_keyword])[:k], similarity
+
+
 def hybrid_search(
     question: str,
     data: SearchData,
@@ -196,6 +214,5 @@ def hybrid_search(
     Each method gives its own top `k`. The vector list goes first, so it wins ties.
     With `chapter`, both search only that chapter; `choose_chapter` picks it.
     """
-    by_meaning = vector_search(question, data.collection, embedder, k, chapter)
-    by_keyword = keyword_search(question, data, k, chapter)
-    return rrf_merge([by_meaning, by_keyword])[:k]
+    results, _ = hybrid_search_with_similarity(question, data, embedder, k, chapter)
+    return results
