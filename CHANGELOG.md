@@ -6,6 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Search can now be limited to one chapter (FR-10). If a question names exactly one chapter
+  ("in Chapter 4", "Ch 10", "ch. 11"), only that chapter is searched; a chapter chosen with a filter
+  wins over the question. If it names several, or one that is not included, all chapters are searched.
+  This is not connected to `/ask` yet. The evaluation uses it too, and its scores are unchanged,
+  because no question names a chapter yet
+  ([results](eval/results/retrieval-2026-12-27-0924.json)). Known limit: "Chapter 10 packet header"
+  searches only Chapter 10, but packet formats are in Chapter 11. See ADR 0012.
 - Hybrid search: vector and keyword search are now merged into one list, so a passage that ranks
   well in both comes first (FR-9, NFR-1). `uv run python -m rag.eval` scores it next to the other
   two. The right section is in the top 5 for 21 of 21 questions, against 20 for vector search and
