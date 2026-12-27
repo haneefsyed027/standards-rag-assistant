@@ -23,7 +23,15 @@ from pathlib import Path
 from rag.config import REBUILD_COMMAND, Settings, get_settings
 from rag.index import SearchData, check_search_data
 from rag.llm import Embedder, EmbeddingError, get_embedder
-from rag.retrieve import TOP_K, SearchResult, hybrid_search, keyword_search, vector_search
+from rag.retrieve import (
+    TOP_K,
+    SearchResult,
+    available_chapters,
+    choose_chapter,
+    hybrid_search,
+    keyword_search,
+    vector_search,
+)
 
 QUESTIONS_FILE = Path("eval/questions.csv")  # relative to the repo root, where commands run
 RESULTS_DIR = Path("eval/results")
@@ -32,10 +40,16 @@ LANGCHAIN_SKIPPED = (
     "LangChain comparison skipped. To include it, run `uv sync --group compare`, "
     "then run this again."
 )
+LANGCHAIN_UNFILTERED = (
+    "Note: langchain always searches all chapters. The other methods search only one chapter "
+    "when the question names it."
+)
 
 COLUMNS = ("id", "chapter", "type", "question", "expected_answer", "source_section", "page")
 
 # Question types from the evaluation plan in docs/design.md.
+# TODO (T21): add names_chapter questions, including one like "What is the sync pattern in a
+# Chapter 10 packet header?", whose answer is in Chapter 11 (a known limit, ADR 0012).
 QUESTION_TYPES = frozenset({"lookup", "table", "multi_chapter", "names_chapter", "unanswerable"})
 
 
@@ -306,6 +320,8 @@ def format_table(results: dict) -> str:
             if question[method]["rank"] is None or question[method]["rank"] > HIT_AT
         ]
         lines.append(f"  {method:<11}{', '.join(missed) or 'none'}")
+    if "langchain" in results["summary"]:
+        lines.append(LANGCHAIN_UNFILTERED)
     return "\n".join(lines)
 
 
@@ -331,16 +347,31 @@ def run_eval(
 ) -> dict:
     """Score vector, keyword and hybrid search on `questions`, and return the results.
 
-    LangChain's hybrid search is scored too when `langchain_search` is given.
+    A question that names one chapter is searched in that chapter only, as in the app (FR-10).
+    LangChain's hybrid search is scored too when `langchain_search` is given, always over all
+    chapters. The results say which chapter was searched for each question (None for all).
     """
+    available = available_chapters(data.collection)
+
+    def chapter(question: str) -> int | None:
+        return choose_chapter(question, available).searched_chapter
+
     scores = {
-        "vector": score_method(questions, lambda q: vector_search(q, data.collection, embedder, k)),
-        "keyword": score_method(questions, lambda q: keyword_search(q, data, k)),
-        "hybrid": score_method(questions, lambda q: hybrid_search(q, data, embedder, k)),
+        "vector": score_method(
+            questions, lambda q: vector_search(q, data.collection, embedder, k, chapter(q))
+        ),
+        "keyword": score_method(questions, lambda q: keyword_search(q, data, k, chapter(q))),
+        "hybrid": score_method(
+            questions, lambda q: hybrid_search(q, data, embedder, k, chapter(q))
+        ),
     }
     if langchain_search is not None:
         scores["langchain"] = score_method(questions, langchain_search)
-    return build_results(scores, search_settings(data, k), datetime.now().astimezone())
+    results = build_results(scores, search_settings(data, k), datetime.now().astimezone())
+    texts = {question.id: question.question for question in questions}
+    for record in results["questions"]:
+        record["searched_chapter"] = chapter(texts[record["id"]])
+    return results
 
 
 def main(settings: Settings | None = None, results_dir: Path = RESULTS_DIR) -> int:

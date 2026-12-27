@@ -126,6 +126,23 @@ def test_a_later_chunk_is_found_by_the_section_number_and_title_in_its_context_l
     assert found(index, "trailer") == ["c11-0001"]
 
 
+def test_allowed_is_applied_before_taking_the_best_k():
+    index = make_index("sync sync sync", "sync sync", "sync one two", "sync one two three", "other")
+    assert found(index, "sync", k=2) == ["c11-0000", "c11-0001"]
+
+    # The two best chunks are not allowed, and there are still two results.
+    allowed = {"c11-0002", "c11-0003", "c11-0004"}
+    results = index.search("sync", k=2, allowed=allowed)
+
+    assert [chunk_id for chunk_id, _ in results] == ["c11-0002", "c11-0003"]
+    # Their scores are the same as without the filter.
+    assert results == [row for row in index.search("sync") if row[0] in allowed]
+
+
+def test_nothing_allowed_gives_an_empty_list():
+    assert make_index("sync").search("sync", allowed=set()) == []
+
+
 # save and load
 
 

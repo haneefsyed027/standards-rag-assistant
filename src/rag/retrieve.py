@@ -1,9 +1,13 @@
-"""Search the standard: vector search, keyword search, and both merged (FR-9, NFR-1).
+"""Search the standard: vector search, keyword search, and both merged (FR-9, FR-10, NFR-1).
 
 `hybrid_search` is the one the app uses (ADR 0011). All three return the same kind of result, best
-first, so the evaluation can score them the same way. The chapter filter comes later (T15).
+first, so the evaluation can score them the same way.
+
+All three can be limited to one chapter. `choose_chapter` decides which one, from the question or
+from the caller (FR-10, ADR 0012).
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
@@ -14,6 +18,69 @@ from rag.llm.base import Embedder
 
 TOP_K = 20  # chunks each method returns; the design merges two top-20 lists (docs/design.md)
 RRF_K = 60  # the usual value for Reciprocal Rank Fusion; higher makes the top ranks count less
+
+# A chapter named in a question: "Chapter 4", "Ch 10", "ch. 11", "Chapters 9, 10 and 11".
+CHAPTER_NAME_RE = re.compile(
+    r"""
+    \bch(?:apter)?          # "ch" or "chapter", at the start of a word (not "batch 4")
+    (?P<plural>s)?          # "chapters": every number that follows is a chapter
+    \.?\s*                  # "ch. 11", "Ch 10" or "ch10"
+    (?P<first>\d+)\b        # the number; \b leaves out the folder name "ch10dir001"
+    (?P<more>               # further numbers, each after a separator:
+        (?:
+            (?: \s*,\s*(?:(?:and|or)\s+)?       # "9, 10" or "9, 10, and 11"
+              | \s+(?:and|or|to|through)\s+     # "10 and 11", "9 to 11"
+              | \s*[&/\u2013-]\s*               # "10 & 11", "10/11", "9-11" (\u2013: long dash)
+            )
+            \d+\b(?!\.\d)                      # not a section number such as "11.2.7"
+        )*
+    )
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+
+
+@dataclass(frozen=True)
+class ChapterChoice:
+    """Which chapter to search, and which chapters were asked for that we don't have."""
+
+    searched_chapter: int | None  # the only chapter searched, or None for all chapters
+    unavailable: tuple[int, ...] = ()  # e.g. (6,), so the answer can say it isn't included (T19)
+
+
+def available_chapters(collection: Collection) -> frozenset[int]:
+    """The chapters in the built data, read from the metadata saved with every chunk."""
+    stored = collection.get(include=["metadatas"])
+    return frozenset(int(metadata["chapter"]) for metadata in stored["metadatas"])
+
+
+def chapters_named(question: str, available: frozenset[int]) -> set[int]:
+    """The chapters a question names, including ones that are not `available`.
+
+    After "Chapter 10" (singular), another number counts only if it is an available chapter:
+    "Chapter 10 and 11" names two, but the 16 in "in Chapter 4, 16 bit words" is not a chapter.
+    """
+    named: set[int] = set()
+    for match in CHAPTER_NAME_RE.finditer(question):
+        named.add(int(match["first"]))
+        more = {int(number) for number in re.findall(r"\d+", match["more"])}
+        named |= more if match["plural"] else more & available
+    return named
+
+
+def choose_chapter(
+    question: str, available: frozenset[int], requested: int | None = None
+) -> ChapterChoice:
+    """Decide whether to search one chapter or all of them (FR-10, ADR 0012).
+
+    `requested` is a chapter passed by the caller, such as the UI's dropdown; it wins over the
+    question. One chapter is searched only if exactly one is asked for and it is `available`.
+    """
+    asked_for = chapters_named(question, available) if requested is None else {requested}
+    unavailable = tuple(sorted(asked_for - available))
+    if len(asked_for) == 1 and not unavailable:
+        return ChapterChoice(searched_chapter=next(iter(asked_for)))
+    return ChapterChoice(searched_chapter=None, unavailable=unavailable)
 
 
 @dataclass(frozen=True)
@@ -46,13 +113,21 @@ def to_result(chunk_id: str, text: str, metadata: dict, score: float) -> SearchR
 
 
 def vector_search(
-    question: str, collection: Collection, embedder: Embedder, k: int = TOP_K
+    question: str,
+    collection: Collection,
+    embedder: Embedder,
+    k: int = TOP_K,
+    chapter: int | None = None,
 ) -> list[SearchResult]:
-    """Return the `k` chunks whose meaning is closest to the question, best first."""
+    """Return the `k` chunks whose meaning is closest to the question, best first.
+
+    With `chapter`, only that chapter is searched, so there are fewer if it has fewer chunks.
+    """
     vector = embedder.embed_query(question)
     found = collection.query(
         query_embeddings=[vector],
         n_results=min(k, collection.count()),  # Chroma refuses to return more than it has
+        where=None if chapter is None else {"chapter": chapter},
         include=["documents", "metadatas", "distances"],
     )
     # Chroma answers for a list of questions; we asked one, so take the first list of each field.
@@ -67,12 +142,19 @@ def vector_search(
     return [to_result(id_, text, meta, 1 - distance) for id_, text, meta, distance in rows]
 
 
-def keyword_search(question: str, data: SearchData, k: int = TOP_K) -> list[SearchResult]:
+def keyword_search(
+    question: str, data: SearchData, k: int = TOP_K, chapter: int | None = None
+) -> list[SearchResult]:
     """Return up to `k` chunks that best match the question's keywords (BM25), best first.
 
-    The list is shorter when fewer chunks contain any keyword of the question.
+    The list is shorter when fewer chunks contain any keyword of the question. With `chapter`,
+    only that chapter is searched. The saved keywords don't say which chapter a chunk is in, so
+    Chroma gives the ids; both come from the same build (see rag.index.check_search_data).
     """
-    ranked = data.keywords.search(question, k)
+    allowed = None
+    if chapter is not None:
+        allowed = set(data.collection.get(where={"chapter": chapter}, include=[])["ids"])
+    ranked = data.keywords.search(question, k, allowed)
     if not ranked:
         return []
     ids = [chunk_id for chunk_id, _ in ranked]
@@ -103,12 +185,17 @@ def rrf_merge(lists: Sequence[Sequence[SearchResult]], k: int = RRF_K) -> list[S
 
 
 def hybrid_search(
-    question: str, data: SearchData, embedder: Embedder, k: int = TOP_K
+    question: str,
+    data: SearchData,
+    embedder: Embedder,
+    k: int = TOP_K,
+    chapter: int | None = None,
 ) -> list[SearchResult]:
     """Return the `k` best chunks from vector and keyword search together, best first.
 
     Each method gives its own top `k`. The vector list goes first, so it wins ties.
+    With `chapter`, both search only that chapter; `choose_chapter` picks it.
     """
-    by_meaning = vector_search(question, data.collection, embedder, k)
-    by_keyword = keyword_search(question, data, k)
+    by_meaning = vector_search(question, data.collection, embedder, k, chapter)
+    by_keyword = keyword_search(question, data, k, chapter)
     return rrf_merge([by_meaning, by_keyword])[:k]
