@@ -6,6 +6,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- When an answer uses several chapters, it now has one part per chapter, each with a heading, its own
+  text and its own citations (FR-15). The best match comes first; chapters that match about equally
+  well are in chapter-number order. The new setting `MULTI_CHAPTER_MARGIN` (0.10) decides what
+  "about equally" means. Known limit: an answer sometimes includes a chapter it did not need. This is
+  not connected to `/ask` yet. See ADR 0014.
 - Questions now get a real answer from the command line: `uv run python -m rag.answer "your
   question"` prints the answer, its citations (chapter, section, title and page) and the status
   (FR-5, FR-6, FR-7). It needs `GEMINI_API_KEY` in `.env`. A citation can only point to a passage

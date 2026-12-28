@@ -47,7 +47,7 @@ Download these chapters from the [RCC 106-24R1 page](https://www.trmc.osd.mil/wi
 | --- | --- |
 | 4 Pulse Code Modulation Standards | `chapter04_pcm.pdf` |
 | 9 Telemetry Attributes Transfer Standard | `chapter09_tmats.pdf` |
-| 10 Digital On-board Recorder Standard | `chapter10_recorder.pdf` |
+| 10 Digital Recording Standards | `chapter10_recorder.pdf` |
 | 11 Recorder Data Packet Format Standard | `chapter11_packet_format.pdf` |
 
 ## Documentation

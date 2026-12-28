@@ -28,7 +28,7 @@ The corpus is the latest edition, [IRIG 106-24R1](https://www.trmc.osd.mil/wiki/
 | --- | --- | --- |
 | 4 | Pulse Code Modulation Standards | Frame structure, sync patterns, word formats |
 | 9 | Telemetry Attributes Transfer Standard (TMATS) | Setup attributes engineers look up often |
-| 10 | Digital On-board Recorder Standard | Recorder and file-level rules |
+| 10 | Digital Recording Standards | Recorder and file-level rules |
 | 11 | Recorder Data Packet Format Standard | Packet headers and data types; in recent editions the packet details live here, not in Chapter 10 |
 
 **Start small:** Chapters 4 and 10 in week 1, then add 9 and 11 once the pipeline works. More pages make chunking and retrieval problems show up earlier, which is useful, but only after the basics run.
@@ -57,14 +57,16 @@ The system has two paths. Indexing runs once each time the PDFs change. Answerin
 
 Answers are built from a fixed response structure, so the UI, the API and the evaluation all read the same fields (FR-5, FR-6, FR-7, FR-15).
 
-**Retrieval and merging.** Vector search and BM25 each return their top 20 chunks. The two lists are merged with Reciprocal Rank Fusion, a standard method that scores a chunk higher when it ranks well in both lists: the sum of 1/(60 + rank) over the lists it is in. Chunks with equal scores keep the order of the vector list, then the keyword list. The merged top 20 is used for scoring; the top 8 chunks go forward to the answer. These scores are at most 2/61 (0.033), so they can't be compared with the margin *m* below as they are. ADR 0011 proposes how to handle that; it is decided when chapter ordering is built. The threshold *t* uses the best vector similarity instead (ADR 0013).
+**Retrieval and merging.** Vector search and BM25 each return their top 20 chunks. The two lists are merged with Reciprocal Rank Fusion, a standard method that scores a chunk higher when it ranks well in both lists: the sum of 1/(60 + rank) over the lists it is in. Chunks with equal scores keep the order of the vector list, then the keyword list. The merged top 20 is used for scoring; the top 8 chunks go forward to the answer. These scores are at most 2/61 (0.033), so they are divided by 2/61 before they are compared with the margin *m* below (ADR 0014). The threshold *t* uses the best vector similarity instead (ADR 0013).
 
 **Chapter ordering (FR-15).**
 
-1. Group the 8 chunks by chapter. Each chapter's score is its best chunk's score.
+1. Group the 8 chunks by chapter. Each chapter's score is its best chunk's score, divided by 2/61 so that it is between 0 and 1.
 2. One chapter only: answer normally, with no chapter headings.
-3. Several chapters: sort by score. If a chapter's score is within a margin *m* of the next one, the assistant can't tell which is more relevant, so those chapters go in chapter-number order instead.
-4. The margin *m* starts at 0.10 and is tuned with the multi-chapter questions in the eval set.
+3. Several chapters: sort by score. Chapters at most a margin *m* below the best one form a group: the assistant can't tell which is more relevant, so they go in chapter-number order. The next chapter starts a new group, and so on. For example, 11 = 1.00, 10 = 0.93, 4 = 0.86 gives 10, 11, 4 (ADR 0014).
+4. The margin *m* (`MULTI_CHAPTER_MARGIN`) starts at 0.10 and is tuned with the multi-chapter questions in the eval set.
+
+**One part per chapter.** With several chapters, the prompt asks for one section per chapter, each starting with a line like `=== Chapter 10 ===`, in the order above. Our code splits the reply there and removes those lines. Only chapters the answer cites get a part. If the model doesn't follow this format, the answer is one part and `format_fallback` is true (ADR 0014).
 
 **"Not found" (FR-6).** Two checks, either one triggers it: the best vector similarity is below a threshold *t* (`NOT_FOUND_THRESHOLD`, starts at 0.60, tuned on the unanswerable questions), or the model itself replies that the chunks don't contain the answer. The first check saves an LLM call. An answer with no valid citation is not shown either. `reason` says which case it was: `no_results`, `low_similarity`, `model_not_found` or `no_valid_citation` (ADR 0013).
 
@@ -88,13 +90,14 @@ Answers are built from a fixed response structure, so the UI, the API and the ev
     {"number": 1, "chunk_id": "c4-0132", "chapter": 4, "section": "4.3.2", "title": "Frame Structure", "page": "4-12", "text": "...source text..."}
   ],
   "searched_chapter": null,
-  "unavailable_chapters": []
+  "unavailable_chapters": [],
+  "format_fallback": false
 }
 ```
 
 `chunk_id` is the chapter and the chunk's position in it. It changes when the chunk settings change, so evaluation questions and saved feedback refer to section and page instead (ADR 0006).
 
-`number` matches a \[1\] in the answer text to its citation and passage. `searched_chapter` is the only chapter searched, or null for all, and `unavailable_chapters` lists chapters asked for that we don't have (ADR 0012). Until answers are grouped by chapter (FR-15) there is one part; its `chapter` is null when the citations span chapters, and `chapter_title` is null.
+`number` matches a \[1\] in the answer text to its citation and passage. `searched_chapter` is the only chapter searched, or null for all, and `unavailable_chapters` lists chapters asked for that we don't have (ADR 0012). There is one part per chapter cited (FR-15). `chapter_title` comes from a small table in `rag/chapters.py`. `format_fallback` is true when the answer could not be split by chapter; there is then one part, and its `chapter` and `chapter_title` are null if the citations span chapters (ADR 0014).
 
 `status` is `answered` or `not_found`. For `not_found`, `parts` is empty, `reason` is set, and the passages that were checked are still returned. The UI turns each citation into a chip and opens the matching passage by `chunk_id` (UI-3).
 
@@ -192,7 +195,8 @@ standards-rag-assistant/
     keyword.py           BM25 keyword search             FR-3
     retrieve.py          hybrid search, chapter filter   FR-10
     compare_langchain.py LangChain search, for eval only NFR-1
-    answer.py            citations, not-found, grouping  FR-5, FR-6, FR-15
+    answer.py            citations, not-found, parts     FR-5, FR-6, FR-15
+    chapters.py          chapter order, split, titles    FR-15
     llm/                 LLM and Embedder interfaces,    FR-12
                          gemini.py, embed.py (fastembed)
     startup.py           build on startup, app status    FR-3, FR-8

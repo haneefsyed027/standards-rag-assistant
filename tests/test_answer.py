@@ -11,6 +11,7 @@ import pytest
 from rag import answer
 from rag.answer import (
     EMPTY_REPLY_MESSAGE,
+    MULTI_CHAPTER_RULES,
     NOT_FOUND,
     SYSTEM_PROMPT,
     AnswerError,
@@ -27,7 +28,7 @@ from rag.chunk import Chunk
 from rag.config import Settings
 from rag.index import build_index, check_search_data
 from rag.llm.base import LLM, EmbeddingError, LLMError
-from rag.retrieve import SearchResult
+from rag.retrieve import MAX_RRF_SCORE, SearchResult
 
 
 class FakeLLM(LLM):
@@ -188,6 +189,151 @@ def test_a_chapter_we_do_not_have_is_reported(data, fake_embedder):
     result = answer_question("frame in Chapter 6", data, fake_embedder, FakeLLM(), threshold=0)
     assert result.searched_chapter is None
     assert result.unavailable_chapters == [6]
+
+
+# One part per chapter (FR-15). Passages are numbered from 1 in the order of `chapters`.
+
+
+@pytest.fixture
+def ask(data, fake_embedder, monkeypatch):
+    """Ask with a fixed reply and fixed (chapter, score from 0 to 1) search results."""
+
+    def run(reply, *scores, **options):
+        results = [
+            SearchResult(f"c{ch}-{n}", ch, f"{ch}.1", "T", f"{ch}-1", "Text", score * MAX_RRF_SCORE)
+            for n, (ch, score) in enumerate(scores)
+        ]
+        monkeypatch.setattr(
+            answer, "hybrid_search_with_similarity", lambda *args, **kwargs: (results, 0.9)
+        )
+        llm = FakeLLM(reply)
+        result = answer_question("minor frame", data, fake_embedder, llm, 0.6, **options)
+        assert len(llm.calls) == 1  # never one call per chapter
+        return result, llm
+
+    return run
+
+
+CLEAR = [(11, 0.94), (10, 0.49)]  # [1] is Chapter 11, [2] is Chapter 10
+CLOSE = [(11, 1.0), (10, 0.93)]
+
+
+def shown(result):
+    """The parts as (chapter, text, cited numbers)."""
+    return [(p.chapter, p.text, [c.number for c in p.citations]) for p in result.parts]
+
+
+def test_one_chapter_uses_the_same_prompt_as_before(ask):
+    result, llm = ask("A [1]. B [2].", (4, 1.0), (4, 0.9))
+    assert shown(result) == [(4, "A [1]. B [2].", [1, 2])]
+    assert result.parts[0].chapter_title == "Pulse Code Modulation Standards"
+    assert result.format_fallback is False
+    assert llm.calls == [(build_prompt("minor frame", result.passages), SYSTEM_PROMPT)]
+    assert "Chapter order" not in llm.calls[0][0]
+
+
+def test_two_chapters_in_score_order(ask):
+    reply = "=== Chapter 11 ===\nA [1].\n\n=== Chapter 10 ===\nB [2]."
+    result, llm = ask(reply, *CLEAR)
+    assert shown(result) == [(11, "A [1].", [1]), (10, "B [2].", [2])]
+    assert [part.chapter_title for part in result.parts] == [
+        "Recorder Data Packet Format Standard",
+        "Digital Recording Standards",
+    ]
+    assert result.format_fallback is False
+    [(prompt, system)] = llm.calls
+    assert prompt.endswith("Question: minor frame\n\nChapter order: 11, 10\n")
+    assert system == SYSTEM_PROMPT + MULTI_CHAPTER_RULES
+
+
+def test_close_chapters_are_in_number_order_even_if_the_model_swaps_them(ask):
+    reply = "=== Chapter 11 ===\nA [1].\n=== Chapter 10 ===\nB [2]."
+    result, llm = ask(reply, *CLOSE)
+    assert [part.chapter for part in result.parts] == [10, 11]
+    assert "Chapter order: 10, 11" in llm.calls[0][0]
+    result, _ = ask(reply, *CLOSE, margin=0.01)
+    assert [part.chapter for part in result.parts] == [11, 10]
+
+
+def test_a_chain_of_three_chapters(ask):
+    reply = "=== Chapter 4 ===\nC [3].\n=== Chapter 10 ===\nB [2].\n=== Chapter 11 ===\nA [1]."
+    result, _ = ask(reply, (11, 1.0), (10, 0.93), (4, 0.86))
+    assert [part.chapter for part in result.parts] == [10, 11, 4]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "=== Chapter 11 ===\nA [1].",  # the model left Chapter 10 out
+        "=== Chapter 11 ===\nA [1].\n=== Chapter 10 ===\nNothing relevant.",
+        "=== Chapter 11 ===\nA [1].\n=== Chapter 10 ===\nB [9].",  # 9 was not given
+        "=== Chapter 11 ===\nA [1].\n=== Chapter 10 ===\nNot found in IRIG 106 [2].",
+        "Here is the answer.\n=== Chapter 11 ===\nA [1].",  # uncited text before the first line
+    ],
+)
+def test_a_chapter_that_is_not_cited_gets_no_part(ask, reply):
+    result, _ = ask(reply, *CLEAR)
+    assert shown(result) == [(11, "A [1].", [1])]
+    assert result.format_fallback is False
+    assert "Chapter 11:" not in format_answer(result)  # one part has no heading
+
+
+def test_a_sentence_citing_two_chapters_stays_in_its_section(ask):
+    result, _ = ask("=== Chapter 11 ===\nA [1][2].", *CLEAR)
+    assert shown(result) == [(11, "A [1][2].", [1, 2])]
+    assert result.format_fallback is False
+
+
+@pytest.mark.parametrize(
+    ("reply", "part"),
+    [
+        ("A [1]. B [2].", (None, "A [1]. B [2].", [1, 2])),  # no chapter lines
+        ("A [1].", (11, "A [1].", [1])),
+        ("A [1].\n=== Chapter 10 ===\nB [2].", (None, "A [1].\n\nB [2].", [1, 2])),
+        ("=== Chapter 6 ===\nA [1].", (11, "A [1].", [1])),  # a chapter that was not given
+        ("=== Chapter 10 ===\nA [1].", (11, "A [1].", [1])),  # wrong chapter for its citation
+    ],
+)
+def test_format_not_followed_gives_one_part_and_is_counted(ask, reply, part, caplog):
+    with caplog.at_level(logging.WARNING):
+        result, _ = ask(reply, *CLEAR)
+    assert shown(result) == [part]
+    assert result.format_fallback is True
+    assert "did not follow the chapter format" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("reply", "reason"),
+    [
+        ("=== Chapter 11 ===\nNot found in IRIG 106", "model_not_found"),
+        ("=== Chapter 11 ===\nNot found in IRIG 106 [1].", "model_not_found"),
+        ("=== Chapter 11 ===\nA.\n=== Chapter 10 ===\nB.", "no_valid_citation"),
+    ],
+)
+def test_no_part_left_is_not_found(ask, reply, reason):
+    result, _ = ask(reply, *CLEAR)
+    assert (result.status, result.reason, result.parts) == ("not_found", reason, [])
+
+
+def test_format_answer_shows_a_heading_per_chapter(ask):
+    result, _ = ask("=== Chapter 11 ===\nA [1].\n=== Chapter 10 ===\nB [2].", *CLEAR)
+    assert format_answer(result).splitlines() == [
+        "Chapter 11: Recorder Data Packet Format Standard",
+        "",
+        "A [1].",
+        "",
+        "Citations:",
+        "  [1] Chapter 11, Section 11.1 T, Page 11-1",
+        "",
+        "Chapter 10: Digital Recording Standards",
+        "",
+        "B [2].",
+        "",
+        "Citations:",
+        "  [2] Chapter 10, Section 10.1 T, Page 10-1",
+        "",
+        "Status: answered",
+    ]
 
 
 # Not found
