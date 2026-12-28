@@ -47,6 +47,16 @@ def test_not_found_threshold_default_override_and_limits(monkeypatch):
         Settings(_env_file=None)
 
 
+def test_multi_chapter_margin_default_override_and_limits(monkeypatch):
+    monkeypatch.delenv("MULTI_CHAPTER_MARGIN", raising=False)
+    assert Settings(_env_file=None).multi_chapter_margin == 0.10
+    monkeypatch.setenv("MULTI_CHAPTER_MARGIN", "0.2")
+    assert Settings(_env_file=None).multi_chapter_margin == 0.2
+    monkeypatch.setenv("MULTI_CHAPTER_MARGIN", "10")  # a percentage by mistake
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
 def test_raw_dir_default_and_override(monkeypatch):
     monkeypatch.delenv("RAW_DIR", raising=False)
     assert Settings(_env_file=None).raw_dir == Path("data/raw")

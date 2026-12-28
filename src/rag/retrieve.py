@@ -18,6 +18,7 @@ from rag.llm.base import Embedder
 
 TOP_K = 20  # chunks each method returns; the design merges two top-20 lists (docs/design.md)
 RRF_K = 60  # the usual value for Reciprocal Rank Fusion; higher makes the top ranks count less
+MAX_RRF_SCORE = 2 / (RRF_K + 1)  # hybrid search's highest score: first in both lists (ADR 0011)
 
 # A chapter named in a question: "Chapter 4", "Ch 10", "ch. 11", "Chapters 9, 10 and 11".
 CHAPTER_NAME_RE = re.compile(
