@@ -264,15 +264,20 @@ def answer_question(
     threshold: float,
     chapter: int | None = None,
     margin: float = DEFAULT_CHAPTER_MARGIN,
+    available: frozenset[int] | None = None,
 ) -> AnswerResult:
     """Answer `question` from the standard, or say that it is not found (FR-5, FR-6, FR-7).
 
     `threshold` is the lowest vector similarity the best passage may have (NOT_FOUND_THRESHOLD).
     `chapter` is a chapter picked by the caller, such as the UI's filter (FR-10).
     `margin` is how close two chapters' scores must be to go in number order (MULTI_CHAPTER_MARGIN).
+    `available` is the chapters in `data`, if the caller already knows them; reading them takes
+    about 0.06 s.
     Raises AnswerError, with a plain message, if the search model or the LLM fails.
     """
-    choice = choose_chapter(question, available_chapters(data.collection), chapter)
+    if available is None:
+        available = available_chapters(data.collection)
+    choice = choose_chapter(question, available, chapter)
     try:
         results, similarity = hybrid_search_with_similarity(
             question, data, embedder, chapter=choice.searched_chapter
@@ -356,7 +361,10 @@ def main(args: Sequence[str] | None = None, settings: Settings | None = None) ->
         return 1
     try:
         llm = get_llm(
-            settings.llm_provider, settings.llm_model, settings.gemini_api_key.get_secret_value()
+            settings.llm_provider,
+            settings.llm_model,
+            settings.gemini_api_key.get_secret_value(),
+            settings.llm_timeout_seconds,
         )
         embedder = get_embedder(settings.embedding_model, settings.embedding_cache_dir)
         result = answer_question(

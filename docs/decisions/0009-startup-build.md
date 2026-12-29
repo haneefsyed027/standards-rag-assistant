@@ -54,6 +54,7 @@ Measured on the laptop from ADR 0007, on 2026-12-20:
 - Changing `EMBEDDING_MODEL` causes a rebuild at the next start.
 - The web interface must read the body of a 503 response to show the message.
 - T14 must call `check_search_data` for each question, not keep the collection from an earlier one.
+  **Changed by ADR 0015:** the data is kept until the id of the collection changes.
 - A Docker health check needs a start period longer than the build.
 - **Known limit:** PDFs added or changed after a successful build are not noticed. Run the command.
 - **Known limit:** with `--reload`, saving a Python file during a build starts the build again.

@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from google import genai
 from google.genai import errors, types
 
+from rag.config import DEFAULT_LLM_TIMEOUT
 from rag.llm.base import LLM, LLMError
 
 MISSING_KEY_MESSAGE = "The Gemini API key is missing. Add GEMINI_API_KEY to your .env file."
@@ -20,12 +21,20 @@ GENERIC_MESSAGE = "The answer service could not be reached. Try again in a momen
 class GeminiLLM(LLM):
     """Calls a Gemini model through Google's `google-genai` SDK."""
 
-    def __init__(self, model: str, api_key: str, client: genai.Client | None = None) -> None:
+    def __init__(
+        self,
+        model: str,
+        api_key: str,
+        client: genai.Client | None = None,
+        timeout_seconds: float = DEFAULT_LLM_TIMEOUT,
+    ) -> None:
         if not api_key:
             raise LLMError(MISSING_KEY_MESSAGE)
         self.model = model
         # `client` can be passed in by tests so no real network call is made.
-        self._client = client or genai.Client(api_key=api_key)
+        # Without a timeout the SDK waits forever on a stalled connection. It wants milliseconds.
+        options = types.HttpOptions(timeout=round(timeout_seconds * 1000))
+        self._client = client or genai.Client(api_key=api_key, http_options=options)
 
     def _config(self, system: str | None) -> types.GenerateContentConfig:
         # Temperature 0 keeps answers repeatable, so evaluation runs can be compared.

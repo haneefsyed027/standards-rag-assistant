@@ -1,3 +1,5 @@
+import socket
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -93,3 +95,16 @@ def test_stream_errors_become_llm_error():
     llm, _ = make_llm(error=errors.ClientError(429, {"error": {"message": "quota"}}))
     with pytest.raises(LLMError, match="limit"):
         list(llm.stream("question?"))
+
+
+def test_a_stalled_connection_gives_up_after_the_timeout(monkeypatch):
+    """The real SDK talks to a local server that accepts the connection but never replies."""
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        url = f"http://127.0.0.1:{server.getsockname()[1]}"
+        monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", url)
+        llm = GeminiLLM(model="gemini-test", api_key=FAKE_KEY, timeout_seconds=0.5)
+        start = time.perf_counter()
+        with pytest.raises(LLMError, match=GENERIC_MESSAGE) as info:
+            llm.generate("question?")
+        assert 0.4 < time.perf_counter() - start < 10
+    assert "timeout" in type(info.value.__cause__).__name__.lower()

@@ -6,21 +6,29 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `POST /ask` now returns the real answer: the text, its citations and the passages it was made from
+  (FR-4, FR-7). Send `{"text": "your question"}`, and add `"chapter": 4` to search only that chapter.
+  The first question after a start takes about a second longer. After the standard is prepared again,
+  the next question uses the new data, without a restart. If something fails, the reply is a plain
+  message. Without `GEMINI_API_KEY` the app still starts, and `/ask` says to add the key to `.env`;
+  it then works without a restart. See ADR 0015.
+- A question no longer waits forever if the answer service does not respond. The new setting
+  `LLM_TIMEOUT_SECONDS` (30) decides how long to wait.
 - When an answer uses several chapters, it now has one part per chapter, each with a heading, its own
   text and its own citations (FR-15). The best match comes first; chapters that match about equally
   well are in chapter-number order. The new setting `MULTI_CHAPTER_MARGIN` (0.10) decides what
-  "about equally" means. Known limit: an answer sometimes includes a chapter it did not need. This is
-  not connected to `/ask` yet. See ADR 0014.
+  "about equally" means. Known limit: an answer sometimes includes a chapter it did not need. See
+  ADR 0014.
 - Questions now get a real answer from the command line: `uv run python -m rag.answer "your
   question"` prints the answer, its citations (chapter, section, title and page) and the status
   (FR-5, FR-6, FR-7). It needs `GEMINI_API_KEY` in `.env`. A citation can only point to a passage
   the answer was made from. If the standard does not contain the answer, or no source can be shown
   for it, the reply is "Not found in IRIG 106". The new setting `NOT_FOUND_THRESHOLD` (0.60) decides
-  how close a passage must be to the question. This is not connected to `/ask` yet. See ADR 0013.
+  how close a passage must be to the question. See ADR 0013.
 - Search can now be limited to one chapter (FR-10). If a question names exactly one chapter
   ("in Chapter 4", "Ch 10", "ch. 11"), only that chapter is searched; a chapter chosen with a filter
   wins over the question. If it names several, or one that is not included, all chapters are searched.
-  This is not connected to `/ask` yet. The evaluation uses it too, and its scores are unchanged,
+  The evaluation uses it too, and its scores are unchanged,
   because no question names a chapter yet
   ([results](eval/results/retrieval-2026-12-27-0924.json)). Known limit: "Chapter 10 packet header"
   searches only Chapter 10, but packet formats are in Chapter 11. See ADR 0012.

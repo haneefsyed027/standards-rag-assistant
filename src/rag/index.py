@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
+from uuid import UUID
 
 import chromadb
 from chromadb.api import ClientAPI
@@ -59,8 +60,8 @@ def check_search_data(index_dir: Path, embedding_model: str) -> SearchData | Non
     """Open the saved search data, or return None if it is not ready to search (FR-8, ADR 0009).
 
     Ready means that both halves exist, come from the same build, have the same number of chunks,
-    and were made with `embedding_model`. It takes about 0.04 s, so call it for each question
-    instead of keeping the result: a rebuild replaces the collection, and the old one stops working.
+    and were made with `embedding_model`. A rebuild replaces the collection, and the old one stops
+    working, so keep the result only while `current_build_id` stays the same (ADR 0015).
     """
     try:
         # Keywords first: opening Chroma creates its folder, so don't when nothing is built.
@@ -85,6 +86,21 @@ def check_search_data(index_dir: Path, embedding_model: str) -> SearchData | Non
         return SearchData(keywords, collection)
     logger.info("Search data not ready: %s", reason)
     return None
+
+
+def current_build_id(index_dir: Path) -> UUID | None:
+    """The id of the saved Chroma collection, or None if there is none (ADR 0015).
+
+    Chroma gives every new collection a new id, so a different id means the data was rebuilt. This
+    takes about 0.01 s, but does not check the data: `check_search_data` does that.
+    """
+    if not (index_dir / KEYWORDS_FILE).exists():  # opening Chroma would create its folder
+        return None
+    try:
+        return open_client(index_dir).get_collection(COLLECTION, embedding_function=None).id
+    except Exception:  # no collection, damaged database, being replaced right now, ...
+        logger.info("Search data not ready: Chroma cannot be used", exc_info=True)
+        return None
 
 
 def chunk_metadata(chunk: Chunk) -> dict[str, str | int]:
