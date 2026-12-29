@@ -46,6 +46,12 @@ def keep_data_out_of_the_repo(tmp_path, monkeypatch):
     monkeypatch.setenv("EMBEDDING_CACHE_DIR", str(tmp_path / "models"))
 
 
+@pytest.fixture(autouse=True)
+def never_use_the_real_key(monkeypatch):
+    """An empty key in the environment wins over the developer's `.env`, so no test can call Gemini."""
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+
+
 @pytest.fixture
 def fake_embedder() -> FakeEmbedder:
     return FakeEmbedder()

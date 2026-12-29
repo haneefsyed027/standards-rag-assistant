@@ -12,6 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 REBUILD_COMMAND = "uv run python -m rag.ingest"
 
 DEFAULT_CHAPTER_MARGIN = 0.10
+DEFAULT_LLM_TIMEOUT = 30  # seconds
 
 
 class Settings(BaseSettings):
@@ -21,6 +22,9 @@ class Settings(BaseSettings):
     llm_model: str = "gemini-3.5-flash-lite"
     # SecretStr hides the key when settings are printed or logged (NFR-7).
     gemini_api_key: SecretStr = SecretStr("")
+    # Seconds to wait for the LLM before giving up, so a question never hangs (ADR 0015).
+    # Gemini refuses a limit under 10 seconds.
+    llm_timeout_seconds: int = Field(default=DEFAULT_LLM_TIMEOUT, ge=10)
     # Model that turns text into vectors for search (FR-12). Also decides how tokens are counted.
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     # If the best passage is less similar to the question than this, the answer is "Not found in

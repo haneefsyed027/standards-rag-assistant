@@ -36,6 +36,40 @@ uv run uvicorn rag.api:app
 
 Put the PDFs in `data/raw/` first (see [Data](#data)). The first start prepares them for search, which takes about 4 minutes. Open <http://127.0.0.1:8000/health> to see the progress; it says `ready` when done.
 
+To ask questions, copy `.env.example` to `.env` and add your `GEMINI_API_KEY`. Then use the form at <http://127.0.0.1:8000/docs>, or:
+
+```bash
+curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d '{"text": "What is a tagged data format?", "chapter": 4}'
+```
+
+In Windows PowerShell:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/ask -Method Post -ContentType "application/json" -Body '{"text": "What is a tagged data format?", "chapter": 4}' | ConvertTo-Json -Depth 6
+```
+
+Leave out `chapter` to search all chapters. The reply has the answer in `parts`, each with its citations (shortened here):
+
+```json
+{
+  "status": "answered",
+  "parts": [
+    {
+      "chapter": 4,
+      "chapter_title": "Pulse Code Modulation Standards",
+      "text": "A tagged data format is a fixed frame length format [1]. ...",
+      "citations": [
+        {"number": 1, "chunk_id": "c4-0022", "chapter": 4, "section": "4.6", "title": "Tagged Data Format (Class II)", "page": "4-9"}
+      ]
+    }
+  ],
+  "passages": ["..."],
+  "searched_chapter": 4
+}
+```
+
+If the standard does not contain the answer, `status` is `not_found`.
+
 If you add or change PDFs later, prepare them again with `uv run python -m rag.ingest`. Run the tests with `uv run pytest`.
 
 ## Data
