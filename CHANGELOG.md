@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Plain messages for everything that can go wrong with a question (NFR-10, UI-6). A question that is
+  too short, too long or missing, or a chapter that is not a whole number of 1 or more, now gets a
+  message that says what to fix. Spaces at the ends of a question no longer count, and are removed
+  before the search. Answers have a new field `message`: it says what to try when nothing is found, and
+  which chapters were searched when you ask for one that is not included. Messages about settings in
+  `.env` now say when to restart the app. See ADR 0016.
+- The log now says why a question failed, not only the type of error. The API key, and anything that
+  looks like a key, is removed first, also from the log of a failed preparation (NFR-7). See ADR 0016.
 - `POST /ask` now returns the real answer: the text, its citations and the passages it was made from
   (FR-4, FR-7). Send `{"text": "your question"}`, and add `"chapter": 4` to search only that chapter.
   The first question after a start takes about a second longer. After the standard is prepared again,

@@ -22,6 +22,7 @@ from rag.chapters import CHAPTER_TITLES, order_chapters, remove_markers, split_s
 from rag.config import DEFAULT_CHAPTER_MARGIN, REBUILD_COMMAND, Settings, get_settings
 from rag.index import SearchData, check_search_data
 from rag.llm import LLM, Embedder, EmbeddingError, LLMError, get_embedder, get_llm
+from rag.messages import unavailable_chapters_message
 from rag.retrieve import (
     SearchResult,
     available_chapters,
@@ -31,6 +32,7 @@ from rag.retrieve import (
 
 TOP_PASSAGES = 8  # merged search results given to the LLM (docs/design.md)
 NOT_FOUND = "Not found in IRIG 106"  # the model is told to reply with exactly this (FR-6)
+NOT_FOUND_MESSAGE = f"{NOT_FOUND}. Try different words, or ask about one topic at a time."
 EMPTY_REPLY_MESSAGE = "The answer service sent back an empty answer. Try asking again."
 
 SYSTEM_PROMPT = f"""\
@@ -124,6 +126,9 @@ class AnswerResult(BaseModel):
 
     status: Literal["answered", "not_found"]
     reason: NotFoundReason | None = None  # only set when status is "not_found"
+    # What the user should know besides the answer, in plain words: nothing was found, or a chapter
+    # they asked for is not included (UI-6).
+    message: str | None = None
     parts: list[AnswerPart] = []
     passages: list[Passage] = []
     searched_chapter: int | None = None  # the only chapter searched, or None for all
@@ -286,8 +291,13 @@ def answer_question(
         raise AnswerError(str(exc)) from exc
     passages = to_passages(results[:TOP_PASSAGES])
 
-    def result(**fields) -> AnswerResult:
+    def result(status: Literal["answered", "not_found"], **fields) -> AnswerResult:
+        messages = [NOT_FOUND_MESSAGE] if status == "not_found" else []
+        if choice.unavailable:
+            messages.append(unavailable_chapters_message(choice.unavailable, available))
         return AnswerResult(
+            status=status,
+            message=" ".join(messages) or None,
             passages=passages,
             searched_chapter=choice.searched_chapter,
             unavailable_chapters=list(choice.unavailable),
@@ -324,8 +334,8 @@ def answer_question(
 def format_answer(result: AnswerResult) -> str:
     """The result as text for the terminal: the answer, its citations, and the status."""
     lines = []
-    if result.status == "not_found":
-        lines.append(NOT_FOUND)
+    if result.message:
+        lines += [result.message] + [""] * bool(result.parts)
     for number, part in enumerate(result.parts):
         if len(result.parts) > 1:  # one chapter needs no heading (FR-15)
             title = f": {part.chapter_title}" if part.chapter_title else ""
@@ -333,9 +343,6 @@ def format_answer(result: AnswerResult) -> str:
         lines += [part.text, "", "Citations:"]
         lines += [f"  [{c.number}] {describe_source(c)}" for c in part.citations]
     lines.append("")
-    if result.unavailable_chapters:
-        numbers = ", ".join(str(number) for number in result.unavailable_chapters)
-        lines.append(f"Not included in this assistant: Chapter {numbers}")
     if result.searched_chapter is not None:
         lines.append(f"Searched Chapter {result.searched_chapter} only")
     reason = f" ({result.reason})" if result.reason else ""

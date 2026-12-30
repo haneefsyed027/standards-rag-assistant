@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import Event
 
 import pytest
-from conftest import FakeEmbedder
+from conftest import FAKE_KEY, FakeEmbedder
 from fastapi.testclient import TestClient
 from filelock import FileLock
 from test_index import edit_keywords
@@ -146,6 +146,20 @@ def test_an_unexpected_error_is_logged_but_not_shown(pdfs, monkeypatch, caplog):
     assert "internal detail 17" in caplog.text
 
 
+@pytest.mark.parametrize("error", [RuntimeError, ingest.IngestError])
+def test_a_key_in_a_failed_build_never_reaches_the_log(pdfs, monkeypatch, caplog, error):
+    def fail(*args):
+        raise error("Build failed.") from OSError(f"https://example.com/?key={FAKE_KEY} refused")
+
+    monkeypatch.setattr(ingest, "build_index", fail)
+    setup = started()
+    assert finish(setup) == "failed"
+    assert "Traceback" in caplog.text  # still there, to find the cause
+    assert "refused" in caplog.text
+    assert FAKE_KEY not in caplog.text
+    assert FAKE_KEY not in setup.status().message
+
+
 def test_pdfs_added_after_the_start_say_what_to_run(tmp_path, pdfs):
     (pdfs / "chapter04.pdf").unlink()
     setup = started()
@@ -176,12 +190,15 @@ def test_the_app_builds_after_waiting_if_the_other_build_failed(pdfs, tmp_path, 
 # Wording (NFR-10)
 
 INTERNAL_WORDS = re.compile(
-    r"\bindex|chroma|chunk|embedding model|\bvector|\bcollection|token|traceback", re.IGNORECASE
+    # "\bembedding\b" does not match the setting name EMBEDDING_MODEL, which users need to see.
+    r"\bindex|chroma|chunk|\bembedding\b|\bvector|\bcollection|token|traceback|bm25",
+    re.IGNORECASE,
 )
 
 
 def user_messages() -> list[str]:
-    """The fixed text of every error raised in src/rag, and every message in startup.py."""
+    """The fixed text of every error raised in src/rag, every constant called ..._MESSAGE, and every
+    message in startup.py and messages.py."""
     messages = []
     for path in Path(ingest.__file__).parent.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -189,7 +206,11 @@ def user_messages() -> list[str]:
             # ValueError is only used inside the code, never shown.
             if is_error and getattr(node.exc.func, "id", "") != "ValueError":
                 messages.append(ast.unparse(node.exc.args[0]) if node.exc.args else "")
-            if path.name == "startup.py" and isinstance(node, ast.Constant | ast.JoinedStr):
+            if isinstance(node, ast.Assign) and ast.unparse(node.targets[0]).endswith("_MESSAGE"):
+                messages.append(ast.unparse(node.value))
+            if path.name in ("startup.py", "messages.py") and isinstance(
+                node, ast.Constant | ast.JoinedStr
+            ):
                 keyword = getattr(node, "value", "")
                 if not isinstance(keyword, str) or "\n" not in keyword:  # skip docstrings
                     messages.append(ast.unparse(node))

@@ -1,7 +1,8 @@
 # 0015. Search data kept per build, checked by collection id
 
 - **Date:** 2026-12-29
-- **Status:** Accepted. Replaces the "for each question" rule in ADR 0009
+- **Status:** Accepted. Replaces the "for each question" rule in ADR 0009. What is logged was changed
+  by ADR 0016
 - **Requirements:** FR-3, FR-4, FR-8, FR-12, NFR-5, NFR-7
 
 ## Context

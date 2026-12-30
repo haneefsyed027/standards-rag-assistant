@@ -76,6 +76,7 @@ Answers are built from a fixed response structure, so the UI, the API and the ev
 {
   "status": "answered",
   "reason": null,
+  "message": null,
   "parts": [
     {
       "chapter": 4,
@@ -99,9 +100,11 @@ Answers are built from a fixed response structure, so the UI, the API and the ev
 
 `number` matches a \[1\] in the answer text to its citation and passage. `searched_chapter` is the only chapter searched, or null for all, and `unavailable_chapters` lists chapters asked for that we don't have (ADR 0012). There is one part per chapter cited (FR-15). `chapter_title` comes from a small table in `rag/chapters.py`. `format_fallback` is true when the answer could not be split by chapter; there is then one part, and its `chapter` and `chapter_title` are null if the citations span chapters (ADR 0014).
 
+`message` is a plain sentence for the user, or null: what to do when nothing was found, or that a chapter asked for is not included and which chapters were searched instead (UI-6, ADR 0016).
+
 `status` is `answered` or `not_found`. For `not_found`, `parts` is empty, `reason` is set, and the passages that were checked are still returned. The UI turns each citation into a chip and opens the matching passage by `chunk_id` (UI-3).
 
-**Request and errors.** `/ask` takes `{"text": "...", "chapter": null}`: 3 to 1000 characters, and an optional chapter (FR-4, FR-10). Both statuses above return 200. Errors return `{"status": "error", "message": "..."}` with a plain message: 502 if the LLM fails or takes longer than `LLM_TIMEOUT_SECONDS` (30), 503 if the key is missing or the search model fails, 500 for anything else. While the standard is not ready, the 503 body is the same as from `/health`. Only the type of an error is logged (ADR 0015).
+**Request and errors.** `/ask` takes `{"text": "...", "chapter": null}`: 3 to 1000 characters, not counting spaces at the ends, and an optional chapter of 1 or more (FR-4, FR-10). The spaces are removed before the question is searched. Both statuses above return 200. Errors return `{"status": "error", "message": "..."}` with a plain message: 422 if the question or chapter is not valid (only the first problem is shown), 400 if the request cannot be read at all, 502 if the LLM fails or takes longer than `LLM_TIMEOUT_SECONDS` (30), 503 if the key is missing or the search model fails, 500 for anything else. While the standard is not ready, the 503 body is the same as from `/health`. The log has the type and text of an error and its causes, after `rag/safe_log.py` has removed the API key and anything that looks like one (NFR-7, ADR 0016). The texts for questions and chapters are in `rag/messages.py`.
 
 ## User interface design
 
@@ -201,6 +204,8 @@ standards-rag-assistant/
     chapters.py          chapter order, split, titles    FR-15
     llm/                 LLM and Embedder interfaces,    FR-12
                          gemini.py, embed.py (fastembed)
+    messages.py          plain texts about a question    NFR-10, UI-6
+    safe_log.py          removes keys from error texts   NFR-7
     startup.py           build on startup, app status    FR-3, FR-8
     service.py           models and data kept for /ask   FR-4
     api.py               /health, /ask, /ask/stream      FR-4, FR-8

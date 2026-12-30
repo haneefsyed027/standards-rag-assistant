@@ -68,7 +68,7 @@ Leave out `chapter` to search all chapters. The reply has the answer in `parts`,
 }
 ```
 
-If the standard does not contain the answer, `status` is `not_found`.
+If the standard does not contain the answer, `status` is `not_found` and `message` says what to try next. `message` also says so if you ask for a chapter that is not included.
 
 If you add or change PDFs later, prepare them again with `uv run python -m rag.ingest`. Run the tests with `uv run pytest`.
 

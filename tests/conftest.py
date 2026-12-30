@@ -14,6 +14,10 @@ os.environ["HF_HUB_OFFLINE"] = "1"
 
 from rag.llm.base import Embedder, EmbeddingError  # after the setting above
 
+# Looks like a real Google API key, but is made up. It is joined from two parts so that a secret scan
+# does not report this file.
+FAKE_KEY = "AIza" + "SyD3x7Qm_9fKe-2LrT5vWb8ZnHc4JpUa6Gs"
+
 
 class FakeEmbedder(Embedder):
     """Makes small vectors from a hash of the text: the same text always gives the same vector."""

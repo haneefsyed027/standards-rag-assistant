@@ -184,14 +184,14 @@ def page(text: str, chapter: int | None = 4, index: int = 1) -> Page:
 def test_summarize_reports_pages_and_private_use_counts():
     pages = [page("a  b ", index=1), page("", index=2)]
     assert summarize("ch4.pdf", pages, 2) == (
-        "ch4.pdf: Chapter 4, 2 pages, 0 sections, 0 appendices, 2 chunks, "
+        "ch4.pdf: Chapter 4, 2 pages, 0 sections, 0 appendices, 2 passages, "
         "3 private-use symbols (U+F066 x2, U+F070 x1)"
     )
 
 
 def test_summarize_with_no_private_use_symbols():
     assert summarize("ch4.pdf", [page("plain")], 1) == (
-        "ch4.pdf: Chapter 4, 1 page, 0 sections, 0 appendices, 1 chunk, 0 private-use symbols"
+        "ch4.pdf: Chapter 4, 1 page, 0 sections, 0 appendices, 1 passage, 0 private-use symbols"
     )
 
 
@@ -219,7 +219,7 @@ def test_main_prints_one_line_per_file_and_saves_the_chunks(
     lines = capsys.readouterr().out.splitlines()
     assert lines[:4] == [
         (
-            "chapter04.pdf: Chapter 4, 2 pages, 0 sections, 0 appendices, 2 chunks, "
+            "chapter04.pdf: Chapter 4, 2 pages, 0 sections, 0 appendices, 2 passages, "
             "0 private-use symbols"
         ),
         "cover.pdf: skipped (no chapter header, e.g. cover or table of contents)",

@@ -13,6 +13,7 @@ from rag.answer import (
     EMPTY_REPLY_MESSAGE,
     MULTI_CHAPTER_RULES,
     NOT_FOUND,
+    NOT_FOUND_MESSAGE,
     SYSTEM_PROMPT,
     AnswerError,
     Passage,
@@ -189,6 +190,25 @@ def test_a_chapter_we_do_not_have_is_reported(data, fake_embedder):
     result = answer_question("frame in Chapter 6", data, fake_embedder, FakeLLM(), threshold=0)
     assert result.searched_chapter is None
     assert result.unavailable_chapters == [6]
+    assert result.message == (
+        "Chapter 6 is not included in this assistant, "
+        "so all available chapters were searched: 4 and 10."
+    )
+    shown = format_answer(result)
+    assert shown.startswith(f"{result.message}\n\nA minor frame")
+
+
+def test_message_is_empty_for_a_normal_answer(data, fake_embedder):
+    result = answer_question("minor frame", data, fake_embedder, FakeLLM(), threshold=0)
+    assert result.status == "answered"
+    assert result.message is None
+
+
+@pytest.mark.parametrize(("reply", "threshold"), [(NOT_FOUND, 0), ("unused", 1), ("A.", 0)])
+def test_every_not_found_says_what_to_do_next(data, fake_embedder, reply, threshold):
+    result = answer_question("other", data, fake_embedder, FakeLLM(reply), threshold=threshold)
+    assert result.status == "not_found"
+    assert result.message == NOT_FOUND_MESSAGE
 
 
 # One part per chapter (FR-15). Passages are numbered from 1 in the order of `chapters`.
@@ -464,6 +484,5 @@ def test_format_answer_for_not_found_names_a_missing_chapter(data, fake_embedder
     llm = FakeLLM(NOT_FOUND)
     result = answer_question("frame in Chapter 6", data, fake_embedder, llm, threshold=0)
     shown = format_answer(result)
-    assert shown.startswith(NOT_FOUND)
-    assert "Not included in this assistant: Chapter 6" in shown
+    assert shown.startswith(f"{NOT_FOUND_MESSAGE} Chapter 6 is not included in this assistant")
     assert "Status: not_found (model_not_found)" in shown
