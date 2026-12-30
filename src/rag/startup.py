@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from rag.config import REBUILD_COMMAND, Settings
 from rag.index import check_search_data
 from rag.ingest import BUILD_ERRORS, DOWNLOAD_URL, IngestError, build_from_pdfs, find_pdfs
+from rag.safe_log import traceback_for_log
 
 # The web server's own log, so these lines show in the terminal without any extra setup.
 logger = logging.getLogger("uvicorn.error")
@@ -103,10 +104,10 @@ class SearchSetup:
             build_from_pdfs(self.settings, logger.info, self._on_progress, only_if_needed=True)
         except BUILD_ERRORS as exc:
             self._failure = str(exc)
-            logger.error(self._failure, exc_info=exc)
-        except Exception:
+            logger.error("%s\n%s", self._failure, traceback_for_log(exc))
+        except Exception as exc:  # noqa: BLE001 - logged below, without keys
             self._failure = UNEXPECTED_MESSAGE
-            logger.exception(UNEXPECTED_MESSAGE)
+            logger.error("%s\n%s", self._failure, traceback_for_log(exc))
 
     def _on_progress(self, done: int, total: int) -> None:
         self._progress = (done, total)

@@ -6,6 +6,7 @@ The search runs for real on a few made-up chunks. There is no network call and n
 import logging
 
 import pytest
+from conftest import FAKE_KEY
 from fastapi.testclient import TestClient
 from test_answer import FakeLLM, make_chunk
 
@@ -14,10 +15,17 @@ from rag.api import UNEXPECTED_ERROR_MESSAGE, app
 from rag.index import build_index
 from rag.llm import EmbeddingError, LLMError
 from rag.llm.gemini import MISSING_KEY_MESSAGE
+from rag.messages import (
+    CHAPTER_NOT_VALID,
+    QUESTION_MISSING,
+    QUESTION_NOT_READABLE,
+    QUESTION_TOO_LONG,
+    QUESTION_TOO_SHORT,
+)
 from rag.startup import PREPARING_MESSAGE, Status
 
 QUESTION = {"text": "What is a minor frame?"}
-SECRET = "secret-key-123"
+SECRET = "secret-key-123"  # does not look like a key, so it is only removed if it is the setting
 
 
 @pytest.fixture
@@ -61,6 +69,7 @@ def test_answered(client, ready, llm):
     assert body.keys() == {
         "status",
         "reason",
+        "message",
         "parts",
         "passages",
         "searched_chapter",
@@ -111,6 +120,7 @@ def test_chapter_null_searches_all_and_an_unknown_chapter_is_reported(client, re
     response = ask(client, chapter=6)
     assert response.status_code == 200
     assert response.json()["unavailable_chapters"] == [6]
+    assert response.json()["message"].startswith("Chapter 6 is not included in this assistant")
 
 
 def test_models_are_created_once_and_a_rebuild_is_used(
@@ -142,6 +152,65 @@ def test_question_length_limits(client, ready, llm, length, code):
 
 def test_ask_rejects_empty_question_even_when_not_ready(client):
     assert ask(client, text="").status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ({"text": "hi"}, QUESTION_TOO_SHORT),
+        ({"text": "  a \n "}, QUESTION_TOO_SHORT),  # spaces don't count
+        ({"text": "x" * 1001}, QUESTION_TOO_LONG),
+        ({}, QUESTION_MISSING),
+        ({"text": None}, QUESTION_MISSING),
+        ({"text": 5}, QUESTION_MISSING),
+        (QUESTION | {"chapter": "four"}, CHAPTER_NOT_VALID),
+        (QUESTION | {"chapter": "9" * 5000}, CHAPTER_NOT_VALID),
+        (QUESTION | {"chapter": 4.5}, CHAPTER_NOT_VALID),
+        (QUESTION | {"chapter": [4]}, CHAPTER_NOT_VALID),
+        (QUESTION | {"chapter": 0}, CHAPTER_NOT_VALID),
+        (QUESTION | {"chapter": -1}, CHAPTER_NOT_VALID),
+        ({"text": "hi", "chapter": "four"}, QUESTION_TOO_SHORT),  # only the first problem
+        ([], QUESTION_NOT_READABLE),
+    ],
+)
+def test_a_question_that_is_not_valid_gets_a_plain_message(client, body, message):
+    response = client.post("/ask", json=body)
+    assert response.status_code == 422
+    assert response.json() == {"status": "error", "message": message}
+
+
+@pytest.mark.parametrize(
+    ("body", "code", "message"),
+    [
+        (b"not json", 422, QUESTION_NOT_READABLE),
+        (b"", 422, QUESTION_NOT_READABLE),
+        (b'{"text": "What is a frame?", "chapter": NaN}', 422, CHAPTER_NOT_VALID),
+        (b'{"text": "\xff\xfe"}', 400, QUESTION_NOT_READABLE),  # not UTF-8
+    ],
+)
+def test_a_request_that_cannot_be_read_gets_a_plain_message(client, body, code, message):
+    response = client.post("/ask", content=body, headers={"Content-Type": "application/json"})
+    assert response.status_code == code
+    assert response.json() == {"status": "error", "message": message}
+
+
+def test_other_http_errors_are_not_changed(client):
+    assert client.get("/nothing-here").status_code == 404
+    assert client.get("/ask").status_code == 405
+
+
+def test_spaces_at_the_ends_are_never_searched_or_sent(
+    client, ready, llm, monkeypatch, fake_embedder
+):
+    searched = []
+    embed_query = fake_embedder.embed_query
+    monkeypatch.setattr(
+        fake_embedder, "embed_query", lambda text: searched.append(text) or embed_query(text)
+    )
+    assert ask(client, text="  \n What is a minor frame? \t ").status_code == 200
+    assert searched == ["What is a minor frame?"]
+    [(prompt, _)] = llm.calls
+    assert prompt.endswith("\nQuestion: What is a minor frame?\n")
 
 
 # Not ready
@@ -186,10 +255,15 @@ def test_missing_key(client, ready):  # conftest.py sets an empty key
     assert client.get("/health").status_code == 200
 
 
+@pytest.fixture
+def secret_key(monkeypatch, client):
+    monkeypatch.setenv("GEMINI_API_KEY", SECRET)
+
+
 def failing(message: str, error: type[Exception]) -> Exception:
     """An error as the providers raise it, caused by one with details nobody should see."""
     exc = error(message)
-    exc.__cause__ = ConnectionError(f"failed with {SECRET}")
+    exc.__cause__ = ConnectionError(f"failed with {SECRET} and {FAKE_KEY}")
     return exc
 
 
@@ -197,12 +271,14 @@ def check_failure(response, caplog, code: int, message: str) -> None:
     assert response.status_code == code
     assert response.json() == {"status": "error", "message": message}
     assert "Question not answered" in caplog.text
+    assert "failed with [removed] and [removed]" in caplog.text  # the rest of the text is kept
     for text in (response.text, caplog.text):
         assert SECRET not in text
+        assert FAKE_KEY not in text
         assert "Traceback" not in text
 
 
-def test_llm_failure(client, ready, llm, caplog):
+def test_llm_failure(client, ready, llm, caplog, secret_key):
     llm.reply = failing("The limit was reached. Wait a minute.", LLMError)
     with caplog.at_level(logging.DEBUG):
         response = ask(client)
@@ -214,7 +290,7 @@ def test_empty_reply_from_the_llm(client, ready, llm):
     assert ask(client).status_code == 502
 
 
-def test_search_model_failure(client, ready, llm, caplog, monkeypatch, fake_embedder):
+def test_search_model_failure(client, ready, llm, caplog, monkeypatch, fake_embedder, secret_key):
     def fail(text):
         raise failing("The search model stopped.", EmbeddingError)
 
@@ -224,8 +300,8 @@ def test_search_model_failure(client, ready, llm, caplog, monkeypatch, fake_embe
     check_failure(response, caplog, 503, "The search model stopped.")
 
 
-def test_unexpected_error(client, ready, llm, caplog):
-    llm.reply = RuntimeError(f"internal detail {SECRET}")
+def test_unexpected_error(client, ready, llm, caplog, secret_key):
+    llm.reply = RuntimeError(f"failed with {SECRET} and {FAKE_KEY}")
     with caplog.at_level(logging.DEBUG):
         response = ask(client)
     check_failure(response, caplog, 500, UNEXPECTED_ERROR_MESSAGE)
@@ -239,5 +315,7 @@ def test_docs_describe_the_answer(client):
     responses = schema["paths"]["/ask"]["post"]["responses"]
     ok = responses["200"]["content"]["application/json"]["schema"]
     assert ok == {"$ref": "#/components/schemas/AnswerResult"}
-    assert {"500", "502", "503"} <= responses.keys()
+    assert {"400", "422", "500", "502", "503"} <= responses.keys()
+    invalid = responses["422"]["content"]["application/json"]["schema"]
+    assert invalid == {"$ref": "#/components/schemas/ErrorMessage"}
     assert "Answer" not in schema["components"]["schemas"]

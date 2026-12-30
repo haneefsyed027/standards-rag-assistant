@@ -10,10 +10,13 @@ from rag.llm.base import LLM, LLMError
 
 MISSING_KEY_MESSAGE = "The Gemini API key is missing. Add GEMINI_API_KEY to your .env file."
 RATE_LIMIT_MESSAGE = "The Gemini free-tier limit was reached. Wait a minute and try again."
-BAD_KEY_MESSAGE = "Gemini rejected the API key. Check GEMINI_API_KEY in your .env file."
+# The app keeps its Gemini settings once it has used them, so a change needs a restart (ADR 0015).
+BAD_KEY_MESSAGE = (
+    "Gemini rejected the API key. Check GEMINI_API_KEY in your .env file, then restart the app."
+)
 MODEL_NOT_FOUND_MESSAGE = (
     "The Gemini model in LLM_MODEL is not available. Set LLM_MODEL in your .env file "
-    "to a current model name."
+    "to a current model name, then restart the app."
 )
 GENERIC_MESSAGE = "The answer service could not be reached. Try again in a moment."
 

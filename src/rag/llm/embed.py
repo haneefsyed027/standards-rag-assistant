@@ -37,7 +37,8 @@ class FastEmbedEmbedder(Embedder):
         if model.lower() not in supported:
             raise EmbeddingError(
                 f"The search model '{model}' is not one this app can run. Set EMBEDDING_MODEL "
-                "in your .env file to a supported model, such as BAAI/bge-small-en-v1.5."
+                "in your .env file to a supported model, such as BAAI/bge-small-en-v1.5, "
+                "then restart the app."
             )
         try:
             self._model = model_class(model_name=model, cache_dir=str(cache_dir))

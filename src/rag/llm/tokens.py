@@ -8,8 +8,6 @@ from collections.abc import Callable
 
 from tokenizers import Tokenizer
 
-from rag.config import REBUILD_COMMAND
-
 TokenCounter = Callable[[str], int]
 
 
@@ -28,7 +26,7 @@ def load_token_counter(model: str) -> TokenCounter:
     except Exception as exc:  # the library raises many types: no network, unknown model, ...
         raise TokenizerError(
             f"Could not download the files for the search model '{model}'. Check your internet "
-            f"connection and the EMBEDDING_MODEL name in .env, then run {REBUILD_COMMAND}."
+            "connection and the EMBEDDING_MODEL name in .env, then restart the app."
         ) from exc
     tokenizer.no_truncation()  # some models cut long texts here, which would hide the real length
 

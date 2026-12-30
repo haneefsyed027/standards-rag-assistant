@@ -25,6 +25,7 @@ from rag.chunk import MAX_TOKENS, OVERLAP_TOKENS, Chunk
 from rag.config import REBUILD_COMMAND
 from rag.keyword import KEYWORDS_FILE, KeywordIndex, KeywordIndexError
 from rag.llm.base import Embedder
+from rag.safe_log import error_for_log
 
 COLLECTION = "irig106"  # Chroma's name for the set of chunks; one per build
 CHROMA_SUBDIR = "chroma"  # Chroma's files go in data/index/chroma, beside KEYWORDS_FILE
@@ -72,8 +73,8 @@ def check_search_data(index_dir: Path, embedding_model: str) -> SearchData | Non
     except KeywordIndexError as exc:
         logger.info("Search data not ready: keywords cannot be used (%r)", exc.__cause__)
         return None
-    except Exception:  # no collection, damaged database, being replaced right now, ...
-        logger.info("Search data not ready: Chroma cannot be used", exc_info=True)
+    except Exception as exc:  # noqa: BLE001 - no collection, damaged database, being replaced, ...
+        logger.info("Search data not ready: Chroma cannot be used (%s)", error_for_log(exc))
         return None
 
     if keywords.built_at != saved.get("built_at"):
@@ -98,8 +99,8 @@ def current_build_id(index_dir: Path) -> UUID | None:
         return None
     try:
         return open_client(index_dir).get_collection(COLLECTION, embedding_function=None).id
-    except Exception:  # no collection, damaged database, being replaced right now, ...
-        logger.info("Search data not ready: Chroma cannot be used", exc_info=True)
+    except Exception as exc:  # noqa: BLE001 - no collection, damaged database, being replaced, ...
+        logger.info("Search data not ready: Chroma cannot be used (%s)", error_for_log(exc))
         return None
 
 
@@ -150,8 +151,12 @@ def build_index(
         )
     ids = [chunk.chunk_id for chunk in chunks]
     if repeated := sorted(chunk_id for chunk_id, n in Counter(ids).items() if n > 1):
-        # A bug in chunking, not something the user can fix, so the message names the ids.
-        raise IndexBuildError(f"Some passages have the same id: {', '.join(repeated)}.")
+        # A bug in chunking, not something the user can fix, so the ids only go to the log.
+        logger.error("Some chunks have the same id: %s", ", ".join(repeated))
+        raise IndexBuildError(
+            "The standard could not be prepared because of a fault in the app. Update the app to "
+            f"the latest version, then run {REBUILD_COMMAND}."
+        )
 
     vectors = embed_chunks(chunks, embedder, on_progress)
     built_at = datetime.now(UTC).isoformat(timespec="seconds")

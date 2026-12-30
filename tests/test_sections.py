@@ -275,7 +275,7 @@ def test_summary_counts_sections_and_names_missing_ones(tmp_path):
         ],
     )
     assert summarize("ch.pdf", extract_pages(pdf), 5) == (
-        "ch.pdf: Chapter 4, 3 pages, 2 sections, 1 appendix, 5 chunks, 0 private-use symbols; "
+        "ch.pdf: Chapter 4, 3 pages, 2 sections, 1 appendix, 5 passages, 0 private-use symbols; "
         "check the PDF for sections not found: 4.2"
     )
 

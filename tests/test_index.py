@@ -145,9 +145,11 @@ def test_if_embedding_fails_the_earlier_build_is_kept(tmp_path, fake_embedder):
     assert len(stored(tmp_path)) == 3
 
 
-def test_repeated_chunk_ids_are_refused_before_anything_changes(tmp_path, fake_embedder):
-    with pytest.raises(IndexBuildError, match="c4-0000"):
+def test_repeated_chunk_ids_are_refused_before_anything_changes(tmp_path, fake_embedder, caplog):
+    with pytest.raises(IndexBuildError, match="a fault in the app") as info:
         build_index([make_chunk(0), make_chunk(0)], fake_embedder, tmp_path)
+    assert "c4-0000" in caplog.text  # for the developer, not the user
+    assert "c4-0000" not in str(info.value)
     assert fake_embedder.batches == []
 
 

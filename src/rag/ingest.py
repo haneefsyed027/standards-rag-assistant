@@ -394,7 +394,7 @@ def summarize(source: str, pages: list[Page], chunk_count: int) -> str:
     line = f"{source}: Chapter {pages[0].chapter}, {counted(len(pages), 'page', 'pages')}, "
     line += f"{counted(sections, 'section', 'sections')}, "
     line += f"{counted(appendices, 'appendix', 'appendices')}, "
-    line += f"{counted(chunk_count, 'chunk', 'chunks')}, "
+    line += f"{counted(chunk_count, 'passage', 'passages')}, "
     line += f"{sum(symbols.values())} private-use symbols"
     if symbols:
         codes = ", ".join(f"U+{ord(ch):04X} x{n}" for ch, n in sorted(symbols.items()))
